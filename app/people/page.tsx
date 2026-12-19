@@ -308,6 +308,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
 
 interface PersonRowProps {
   person: Person;
+  initialExpanded?: boolean;
   selected: boolean;
   onSelect: (selected: boolean) => void;
   allTags: Tag[];
@@ -317,8 +318,8 @@ interface PersonRowProps {
   onUpdate: () => void;
 }
 
-function PersonRow({ person, selected, onSelect, allTags, eventTypes, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
-  const [expanded, setExpanded] = useState(false);
+function PersonRow({ person, initialExpanded = false, selected, onSelect, allTags, eventTypes, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
+  const [expanded, setExpanded] = useState(initialExpanded);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(person.displayName);
   const [hebrewName, setHebrewName] = useState(person.hebrewName ?? "");
@@ -394,6 +395,7 @@ function PersonRow({ person, selected, onSelect, allTags, eventTypes, yahrzeitRe
   return (
     <>
       <tr
+        id={`person-${person.id}`}
         style={{ cursor: "pointer" }}
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("button, input, select, textarea, label, a")) return;
@@ -617,6 +619,7 @@ function NewPersonForm({ allTags, onSave, onCancel }: NewPersonFormProps) {
   const [notes, setNotes] = useState("");
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const toggleTag = (tagId: number) => {
     setSelectedTagIds((prev) =>
@@ -628,8 +631,11 @@ function NewPersonForm({ allTags, onSave, onCancel }: NewPersonFormProps) {
     e.preventDefault();
     if (!displayName.trim()) return;
     setSaving(true);
+    setError("");
     try {
       await onSave({ displayName, hebrewName, notes, tagIds: selectedTagIds });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not add person. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -686,6 +692,7 @@ function NewPersonForm({ allTags, onSave, onCancel }: NewPersonFormProps) {
           </button>
           <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
         </div>
+        {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
       </td>
     </tr>
   );
@@ -700,6 +707,7 @@ export default function PeoplePage() {
   const [tagFilter, setTagFilter] = useState("");
   const [missingFilter, setMissingFilter] = useState("");
   const [addingPerson, setAddingPerson] = useState(false);
+  const [focusPersonId, setFocusPersonId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -711,6 +719,7 @@ export default function PeoplePage() {
   const [bulkError, setBulkError] = useState("");
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestRequest = useRef(0);
+  const scrolledPersonId = useRef<number | null>(null);
 
   const fetchData = useCallback(async () => {
     const requestId = ++latestRequest.current;
@@ -775,14 +784,33 @@ export default function PeoplePage() {
     };
   }, [fetchData]);
 
+  useEffect(() => {
+    if (focusPersonId === null || focusPersonId === scrolledPersonId.current) return;
+    const row = document.getElementById(`person-${focusPersonId}`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrolledPersonId.current = focusPersonId;
+  }, [focusPersonId, people]);
+
   const addPerson = async (data: { displayName: string; hebrewName: string; notes: string; tagIds: number[] }) => {
-    await fetch("/api/people", {
+    const response = await fetch("/api/people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
+    if (!response.ok) throw new Error("Could not add person. Please try again.");
+    const person: Person = await response.json();
+    latestRequest.current++;
+    setPeople((previous) =>
+      [...previous.filter((existing) => existing.id !== person.id), person]
+        .sort((a, b) => a.displayName.localeCompare(b.displayName))
+    );
+    setSelectedIds([]);
+    setSearch("");
+    setTagFilter("");
+    setMissingFilter("");
+    setFocusPersonId(person.id);
     setAddingPerson(false);
-    fetchData();
   };
 
   const applyBulkAction = async () => {
@@ -962,6 +990,7 @@ export default function PeoplePage() {
               <PersonRow
                 key={person.id}
                 person={person}
+                initialExpanded={person.id === focusPersonId}
                 selected={selectedIds.includes(person.id)}
                 onSelect={(selected) => setSelectedIds((previous) => selected ? [...previous, person.id] : previous.filter((id) => id !== person.id))}
                 allTags={allTags}
