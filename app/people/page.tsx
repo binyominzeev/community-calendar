@@ -382,7 +382,10 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
       <tr>
         <td>
           <button
-            onClick={() => setExpanded(!expanded)}
+            type="button"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} events for ${person.displayName}`}
+            onClick={() => setExpanded((prev) => !prev)}
             style={{
               background: "none",
               border: "none",
@@ -405,7 +408,14 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
               autoFocus
             />
           ) : (
-            <strong>{person.displayName}</strong>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((prev) => !prev)}
+              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontWeight: 700, textAlign: "left" }}
+            >
+              {person.displayName}
+            </button>
           )}
         </td>
         <td>
