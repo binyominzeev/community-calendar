@@ -15,7 +15,7 @@ A modern web application for managing recurring Jewish community events based on
 
 ## Technology Stack
 
-- **Next.js 14** (App Router) + TypeScript
+- **Next.js 16** (App Router) + TypeScript
 - **SQLite** via Prisma ORM + `@prisma/adapter-better-sqlite3`
 - **@hebcal/core** for Hebrew calendar calculations (including leap years, Adar I/II)
 - **Tailwind CSS v4** for styling
@@ -42,13 +42,16 @@ npm run db:setup
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Login goes through Pocket ID (OIDC).
+Open [http://localhost:3000](http://localhost:3000) (or the configured port). Login goes through Pocket ID (OIDC).
+
+The frontend and the API backend run in the same Next.js server and share one port. There is no separate backend server or backend port.
 
 ### Environment Variables
 
 Create a `.env.local` file:
 
 ```env
+PORT=3000
 NEXTAUTH_SECRET=your-secret-key-here
 NEXTAUTH_URL=http://localhost:3000
 
@@ -64,6 +67,8 @@ GOOGLE_CLIENT_SECRET=
 GOOGLE_TOKEN_ENCRYPTION_KEY=
 ```
 
+`PORT` defaults to `3000` and is read from `.env.local` (or `.env`) by both `npm run dev` and `npm run start`. An existing shell environment variable takes precedence. Set `NEXTAUTH_URL` to the actual public URL, including the port when it is exposed directly, and update the registered authentication and Google callback URLs accordingly.
+
 ### Google Client ID and Secret
 
 1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create a project (or pick an existing one).
@@ -78,8 +83,10 @@ GOOGLE_TOKEN_ENCRYPTION_KEY=
 ### Docker Deployment
 
 ```bash
-docker compose up -d
+docker compose --env-file .env.local up -d
 ```
+
+Compose needs `--env-file .env.local` to use `PORT` for the host-to-container port mapping; the app's `env_file` alone does not configure that mapping. The same port is used on the host and in the container. Omit `PORT` to use `3000`. If `PORT` is set in the shell, it takes precedence over the file. The Dockerfile's `EXPOSE 3000` is informational and does not limit the configurable runtime port.
 
 The SQLite database is stored in `./prisma/dev.db` and is persisted via a Docker volume mount.
 
@@ -88,7 +95,7 @@ The SQLite database is stored in `./prisma/dev.db` and is persisted via a Docker
 Update the running app with:
 
 ```bash
-docker compose up -d --build
+docker compose --env-file .env.local up -d --build
 ```
 
 Each rebuild leaves behind build cache (about 2 GB). It is safe to clear: it only costs a slower next build.
