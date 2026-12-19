@@ -18,21 +18,20 @@ export default function Navigation() {
   if (pathname.startsWith("/login")) return null;
   return (
     <nav
+      className="site-nav"
       style={{
         borderBottom: "1px solid var(--border)",
         background: "#fff",
-        padding: "0 24px",
         display: "flex",
         alignItems: "center",
         gap: "0",
-        height: "48px",
       }}
     >
       <span
+        className="site-nav-brand"
         style={{
           fontWeight: 700,
           fontSize: "16px",
-          marginRight: "32px",
           color: "#1d4ed8",
         }}
       >
@@ -44,8 +43,8 @@ export default function Navigation() {
           <Link
             key={item.href}
             href={item.href}
+            className="site-nav-link"
             style={{
-              padding: "0 16px",
               height: "48px",
               display: "flex",
               alignItems: "center",
@@ -62,8 +61,8 @@ export default function Navigation() {
         );
       })}
       {session?.user && (
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "12px", fontSize: "13px" }}>
-          <span style={{ color: "#6b7280" }}>{session.user.name ?? session.user.email}</span>
+        <div className="site-nav-account" style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "13px" }}>
+          <span className="site-nav-username" style={{ color: "#6b7280" }}>{session.user.name ?? session.user.email}</span>
           <button className="btn btn-secondary" onClick={() => signOut({ callbackUrl: "/login" })}>
             Sign out
           </button>

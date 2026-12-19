@@ -62,17 +62,13 @@ function EventBadge({ ev }: { ev: CalendarItem }) {
     return (
       <div
         style={{
-          fontSize: "11px",
           borderRadius: "3px",
-          padding: "1px 5px",
           marginBottom: "2px",
           background: "#dbeafe",
           color: "#1e40af",
-          whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
           cursor: "default",
         }}
+        className="calendar-badge"
         title={ev.summary}
       >
         {ev.summary}
@@ -107,25 +103,29 @@ function EventBadge({ ev }: { ev: CalendarItem }) {
   return (
     <div
       style={{
-        fontSize: "11px",
         borderRadius: "3px",
-        padding: "1px 5px",
         marginBottom: "2px",
         background: isYahrzeit ? "#fed7aa" : "#dcfce7",
         color: isYahrzeit ? "#9a3412" : "#15803d",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
         cursor: "default",
         display: "flex",
         alignItems: "center",
         gap: "4px",
       }}
+      className="calendar-badge"
       title={title}
     >
-      {isYahrzeit ? "✡ " : "🎂 "}
-      {hasHebrewDate && "🇮🇱 "}
-      {ev.personName}
+      <span className="calendar-badge-compact">
+        {isYahrzeit ? "✡ " : "🎂 "}
+        {hasHebrewDate && "🇮🇱 "}
+        {ev.personName}
+      </span>
+      <span className="calendar-badge-full">
+        {isYahrzeit ? "✡ " : "🎂 "}
+        {hasHebrewDate && "🇮🇱 "}
+        {ev.summary}
+        {ev.remarks && ` — ${ev.remarks}`}
+      </span>
     </div>
   );
 }
@@ -134,10 +134,14 @@ function MonthView({
   year,
   month,
   items,
+  selectedDate,
+  onSelectDate,
 }: {
   year: number;
   month: number; // 0-based
   items: CalendarItem[];
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
 }) {
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -152,13 +156,20 @@ function MonthView({
 
   const today = new Date();
   const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+  const activeDate = selectedDate.startsWith(monthPrefix)
+    ? selectedDate
+    : ymd(new Date(year, month, isCurrentMonth ? today.getDate() : 1));
+  const selectedItems = byDate.get(activeDate) ?? [];
+  const selectedHebrewLabel = selectedItems.find((item) => item.kind === "day")?.summary;
+  const selectedEvents = selectedItems.filter((item) => item.kind !== "day");
 
   return (
     <div>
       <div
+        className="calendar-month-grid"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(7, 1fr)",
           gap: "1px",
           background: "#e5e7eb",
           border: "1px solid #e5e7eb",
@@ -191,45 +202,66 @@ function MonthView({
           return (
             <div
               key={idx}
+              className="calendar-month-cell"
               style={{
                 background: "#fff",
-                minHeight: "90px",
-                padding: "4px",
                 verticalAlign: "top",
               }}
             >
               {day !== null && (
                 <>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
-                    <div
-                      style={{
-                        fontSize: "12px",
-                        fontWeight: isToday ? 700 : 400,
-                        color: isToday ? "#1d4ed8" : "#374151",
-                        width: "22px",
-                        height: "22px",
-                        borderRadius: isToday ? "50%" : "0",
-                        background: isToday ? "#dbeafe" : "transparent",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {day}
+                  <button
+                    type="button"
+                    className="calendar-day-button"
+                    aria-label={`${GREG_MONTHS[month]} ${day}, ${year}, ${dayEvents.length} calendar item${dayEvents.length === 1 ? "" : "s"}`}
+                    aria-pressed={activeDate === ymd(new Date(year, month, day))}
+                    aria-current={isToday ? "date" : undefined}
+                    onClick={() => onSelectDate(ymd(new Date(year, month, day)))}
+                  >
+                    {day}
+                    {dayEvents.length > 0 && <span className="calendar-day-dot" aria-hidden="true" />}
+                  </button>
+                  <div className="calendar-month-cell-content">
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: isToday ? 700 : 400,
+                          color: isToday ? "#1d4ed8" : "#374151",
+                          width: "22px",
+                          height: "22px",
+                          borderRadius: isToday ? "50%" : "0",
+                          background: isToday ? "#dbeafe" : "transparent",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {day}
+                      </div>
+                      {hebrewLabel && (
+                        <span style={{ fontSize: "10px", color: "#9ca3af" }}>{hebrewLabel}</span>
+                      )}
                     </div>
-                    {hebrewLabel && (
-                      <span style={{ fontSize: "10px", color: "#9ca3af" }}>{hebrewLabel}</span>
-                    )}
+                    {dayEvents.map((ev) => (
+                      <EventBadge key={ev.key} ev={ev} />
+                    ))}
                   </div>
-                  {dayEvents.map((ev) => (
-                    <EventBadge key={ev.key} ev={ev} />
-                  ))}
                 </>
               )}
             </div>
           );
         })}
       </div>
+      <section className="calendar-day-details" aria-live="polite">
+        <h3>
+          {GREG_MONTHS[month]} {Number(activeDate.slice(-2))}, {year}
+          {selectedHebrewLabel && ` · ${selectedHebrewLabel}`}
+        </h3>
+        {selectedEvents.length > 0
+          ? selectedEvents.map((ev) => <EventBadge key={ev.key} ev={ev} />)
+          : <p>No events on this day.</p>}
+      </section>
     </div>
   );
 }
@@ -252,9 +284,9 @@ function WeekView({
 
   return (
     <div
+      className="calendar-week-grid"
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(7, 1fr)",
         gap: "1px",
         background: "#e5e7eb",
         border: "1px solid #e5e7eb",
@@ -270,7 +302,7 @@ function WeekView({
         const dayEvents = dayItems.filter((i) => i.kind !== "day");
 
         return (
-          <div key={idx} style={{ background: "#fff", minHeight: "160px", padding: "8px" }}>
+          <div key={idx} className="calendar-week-day" style={{ background: "#fff", padding: "8px" }}>
             <div style={{ marginBottom: "4px" }}>
               <div
                 style={{
@@ -315,6 +347,7 @@ export default function CalendarPage() {
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [selectedMonth, setSelectedMonth] = useState(currentMonth); // 0-based Gregorian month
   const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedDate, setSelectedDate] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
   const [tagFilter, setTagFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -491,22 +524,28 @@ export default function CalendarPage() {
         <>
           {viewMode === "month" && (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
+              <div className="calendar-period-controls">
                 <button className="btn btn-secondary" onClick={prevMonth}>‹ Prev</button>
-                <h2 style={{ fontSize: "16px", fontWeight: 600, minWidth: "160px", textAlign: "center" }}>
+                <h2 className="calendar-period-title">
                   {GREG_MONTHS[selectedMonth]} {selectedYear}
                 </h2>
                 <button className="btn btn-secondary" onClick={nextMonth}>Next ›</button>
               </div>
-              <MonthView year={selectedYear} month={selectedMonth} items={items} />
+              <MonthView
+                year={selectedYear}
+                month={selectedMonth}
+                items={items}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+              />
             </>
           )}
 
           {viewMode === "week" && (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
+              <div className="calendar-period-controls">
                 <button className="btn btn-secondary" onClick={() => setWeekOffset((w) => w - 1)}>‹ Prev</button>
-                <h2 style={{ fontSize: "16px", fontWeight: 600, minWidth: "240px", textAlign: "center" }}>
+                <h2 className="calendar-period-title calendar-week-title">
                   Week of {GREG_MONTHS[weekStart.getMonth()]} {weekStart.getDate()}, {weekStart.getFullYear()}
                 </h2>
                 <button className="btn btn-secondary" onClick={() => setWeekOffset((w) => w + 1)}>Next ›</button>

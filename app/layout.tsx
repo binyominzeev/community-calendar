@@ -23,7 +23,7 @@ export default function RootLayout({
       <body>
         <Providers>
           <Navigation />
-          <main style={{ padding: "24px", maxWidth: "1400px", margin: "0 auto" }}>
+          <main className="site-main" style={{ maxWidth: "1400px", margin: "0 auto" }}>
             {children}
           </main>
         </Providers>

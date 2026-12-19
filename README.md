@@ -178,7 +178,7 @@ Go to **People** → click **Add Person**. Fill in the name, optional Hebrew nam
 
 ### Calendar View
 
-Go to **Calendar**. Select the Hebrew year (auto-detected from today). Toggle between **Month** and **Week** views. Filter by tag or event type. Export to Google Calendar (.ics) or print.
+Go to **Calendar**. Navigate between months or weeks and toggle between **Month** and **Week** views. On a phone, select a day in the monthly grid to see its events; days with events have a dot. The weekly view lists each day vertically. Filter by tag or event type. Export to Google Calendar (.ics) or print for the Hebrew year of the displayed period.
 
 ### Import from Excel
 
