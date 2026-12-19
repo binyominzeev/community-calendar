@@ -393,7 +393,13 @@ function PersonRow({ person, selected, onSelect, allTags, eventTypes, yahrzeitRe
 
   return (
     <>
-      <tr>
+      <tr
+        style={{ cursor: "pointer" }}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("button, input, select, textarea, label, a")) return;
+          onSelect(!selected);
+        }}
+      >
         <td>
           <input type="checkbox" aria-label={`Select ${person.displayName}`} checked={selected} onChange={(e) => onSelect(e.target.checked)} />
         </td>
