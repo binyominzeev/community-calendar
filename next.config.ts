@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins: ["calendar.binjomin.hu"],
   outputFileTracingIncludes: {
     "/*": [
       "./node_modules/better-sqlite3/**/*",

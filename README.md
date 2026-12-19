@@ -80,6 +80,49 @@ GOOGLE_TOKEN_ENCRYPTION_KEY=
    - `https://your-domain/api/google/callback` (production, must match `NEXTAUTH_URL`)
 5. Copy the generated **Client ID** and **Client secret** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
+### Production Deployment with PM2
+
+PM2 keeps the production server running in the background and can bring it back after a reboot. Run these commands from the project directory on the VPS. Make sure `.env.local` contains the production environment variables before starting the app.
+
+```bash
+# Install PM2 globally
+npm install --global pm2
+
+# Build and start the production server
+npm run build
+pm2 start npm --name community-calendar -- run start
+
+# Check status and view logs
+pm2 status
+pm2 logs community-calendar
+```
+
+Configure PM2 to start the saved process list after a reboot:
+
+```bash
+pm2 startup
+```
+
+Run the command printed by `pm2 startup`, then save the current process list:
+
+```bash
+pm2 save
+```
+
+After deploying code updates, rebuild and restart the app:
+
+```bash
+npm run build
+pm2 restart community-calendar
+```
+
+Other useful commands:
+
+```bash
+pm2 stop community-calendar
+pm2 delete community-calendar
+```
+
 ### Docker Deployment
 
 ```bash
