@@ -46,6 +46,8 @@ Open [http://localhost:3000](http://localhost:3000) (or the configured port). Lo
 
 The frontend and the API backend run in the same Next.js server and share one port. There is no separate backend server or backend port.
 
+On Android, the browser can add the app to the home screen with its calendar icon. This does not enable offline use.
+
 ### Environment Variables
 
 Create a `.env.local` file:

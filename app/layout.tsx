@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navigation from "@/components/Navigation";
 import Providers from "@/components/Providers";
@@ -6,6 +6,11 @@ import Providers from "@/components/Providers";
 export const metadata: Metadata = {
   title: "Community Calendar",
   description: "Manage recurring Jewish community events",
+  icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }] },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1d4ed8",
 };
 
 export default function RootLayout({
