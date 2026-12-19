@@ -271,9 +271,13 @@ function MonthView({
 function WeekView({
   weekStart,
   items,
+  mobileLayout,
+  onChangeMobileLayout,
 }: {
   weekStart: Date;
   items: CalendarItem[];
+  mobileLayout: "compact" | "list";
+  onChangeMobileLayout: (layout: "compact" | "list") => void;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
@@ -285,60 +289,82 @@ function WeekView({
   const byDate = groupByDate(items);
 
   return (
-    <div
-      className="calendar-week-grid"
-      style={{
-        display: "grid",
-        gap: "1px",
-        background: "#e5e7eb",
-        border: "1px solid #e5e7eb",
-        borderRadius: "6px",
-        overflow: "hidden",
-      }}
-    >
-      {days.map((date, idx) => {
-        const isToday =
-          date.toDateString() === today.toDateString();
-        const dayItems = byDate.get(ymd(date)) ?? [];
-        const hebrewLabel = dayItems.find((i) => i.kind === "day")?.summary;
-        const dayEvents = dayItems.filter((i) => i.kind !== "day");
+    <>
+      <div className="calendar-week-layout" role="group" aria-label="Mobile week layout">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-pressed={mobileLayout === "compact"}
+          onClick={() => onChangeMobileLayout("compact")}
+        >
+          Compact
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-pressed={mobileLayout === "list"}
+          onClick={() => onChangeMobileLayout("list")}
+        >
+          List
+        </button>
+      </div>
+      <div
+        className={`calendar-week-grid calendar-week-${mobileLayout}`}
+        style={{
+          display: "grid",
+          gap: "1px",
+          background: "#e5e7eb",
+          border: "1px solid #e5e7eb",
+          borderRadius: "6px",
+          overflow: "hidden",
+        }}
+      >
+        {days.map((date, idx) => {
+          const isToday =
+            date.toDateString() === today.toDateString();
+          const dayItems = byDate.get(ymd(date)) ?? [];
+          const hebrewLabel = dayItems.find((i) => i.kind === "day")?.summary;
+          const dayEvents = dayItems.filter((i) => i.kind !== "day");
 
-        return (
-          <div key={idx} className="calendar-week-day" style={{ background: "#fff", padding: "8px" }}>
-            <div style={{ marginBottom: "4px" }}>
-              <div
-                style={{
-                  fontSize: "11px",
-                  color: "#6b7280",
-                  textTransform: "uppercase",
-                  fontWeight: 600,
-                }}
-              >
-                {DAYS_OF_WEEK[idx]}
+          return (
+            <div key={idx} className="calendar-week-day" style={{ background: "#fff", padding: "8px" }}>
+              <div className="calendar-week-day-header">
+                <div
+                  className="calendar-week-weekday"
+                  style={{
+                    fontSize: "11px",
+                    color: "#6b7280",
+                    textTransform: "uppercase",
+                    fontWeight: 600,
+                  }}
+                >
+                  {DAYS_OF_WEEK[idx]}
+                </div>
+                <div
+                  className="calendar-week-date"
+                  style={{
+                    fontSize: "20px",
+                    fontWeight: isToday ? 700 : 400,
+                    color: isToday ? "#1d4ed8" : "#374151",
+                  }}
+                >
+                  {date.getDate()}
+                </div>
+                <div className="calendar-week-month" style={{ fontSize: "11px", color: "#9ca3af" }}>
+                  {GREG_MONTHS[date.getMonth()].slice(0, 3)} {date.getFullYear()}
+                </div>
+                {hebrewLabel && (
+                  <div className="calendar-week-hebrew" style={{ fontSize: "11px", color: "#6b7280" }}>{hebrewLabel}</div>
+                )}
               </div>
-              <div
-                style={{
-                  fontSize: "20px",
-                  fontWeight: isToday ? 700 : 400,
-                  color: isToday ? "#1d4ed8" : "#374151",
-                }}
-              >
-                {date.getDate()}
-              </div>
-              <div style={{ fontSize: "11px", color: "#9ca3af" }}>
-                {GREG_MONTHS[date.getMonth()].slice(0, 3)} {date.getFullYear()}
-              </div>
-              {hebrewLabel && (
-                <div style={{ fontSize: "11px", color: "#6b7280" }}>{hebrewLabel}</div>
-              )}
+              {dayEvents.map((ev) => (
+                <EventBadge key={ev.key} ev={ev} />
+              ))}
             </div>
-            {dayEvents.map((ev) => (
-              <EventBadge key={ev.key} ev={ev} />
-            ))}
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -346,7 +372,8 @@ export default function CalendarPage() {
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth(); // 0-based
 
-  const [viewMode, setViewMode] = useState<"month" | "week">("month");
+  const [viewMode, setViewMode] = useState<"month" | "week">("week");
+  const [mobileWeekLayout, setMobileWeekLayout] = useState<"compact" | "list">("compact");
   const [selectedMonth, setSelectedMonth] = useState(currentMonth); // 0-based Gregorian month
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedDate, setSelectedDate] = useState("");
@@ -450,6 +477,7 @@ export default function CalendarPage() {
           <div style={{ display: "flex", border: "1px solid #e5e7eb", borderRadius: "4px", overflow: "hidden" }}>
             <button
               className="btn"
+              aria-pressed={viewMode === "month"}
               style={{
                 borderRadius: 0,
                 background: viewMode === "month" ? "#1d4ed8" : "#fff",
@@ -462,6 +490,7 @@ export default function CalendarPage() {
             </button>
             <button
               className="btn"
+              aria-pressed={viewMode === "week"}
               style={{
                 borderRadius: 0,
                 background: viewMode === "week" ? "#1d4ed8" : "#fff",
@@ -553,7 +582,12 @@ export default function CalendarPage() {
                 <button className="btn btn-secondary" onClick={() => setWeekOffset((w) => w + 1)}>Next ›</button>
                 <button className="btn btn-secondary" onClick={() => setWeekOffset(0)}>Today</button>
               </div>
-              <WeekView weekStart={weekStart} items={items} />
+              <WeekView
+                weekStart={weekStart}
+                items={items}
+                mobileLayout={mobileWeekLayout}
+                onChangeMobileLayout={setMobileWeekLayout}
+              />
             </>
           )}
 

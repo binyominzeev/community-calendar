@@ -180,7 +180,7 @@ Use **Bulk actions** to select people individually or select everyone currently 
 
 ### Calendar View
 
-Go to **Calendar**. Navigate between months or weeks and toggle between **Month** and **Week** views. On a phone, select a day in the monthly grid to see its events; days with events have a dot. The weekly view lists each day vertically. Filter by tag or event type. Export to Google Calendar (.ics) or print for the Hebrew year of the displayed period.
+Go to **Calendar**. The weekly view opens by default; use **Month** or **Week** to switch views and navigate between periods. On a phone, the weekly view offers a compact two-column layout and a vertical list. In the monthly grid, select a day to see its events; days with events have a dot. Filter by tag or event type. Export to Google Calendar (.ics) or print for the Hebrew year of the displayed period.
 
 ### Import from Excel
 

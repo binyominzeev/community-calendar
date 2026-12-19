@@ -79,6 +79,14 @@ body {
   min-height: 160px;
 }
 
+.calendar-week-day-header {
+  margin-bottom: 4px;
+}
+
+.calendar-week-layout {
+  display: none;
+}
+
 .calendar-badge {
   font-size: 11px;
   padding: 1px 5px;
@@ -195,8 +203,45 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .calendar-week-layout {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .calendar-week-layout [aria-pressed="true"] {
+    color: #fff;
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .calendar-week-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+  }
+
   .calendar-week-day {
     min-height: 0;
+  }
+
+  .calendar-week-compact .calendar-week-day-header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 4px;
+  }
+
+  .calendar-week-compact .calendar-week-date {
+    order: -1;
+  }
+
+  .calendar-week-compact .calendar-week-hebrew {
+    flex-basis: 100%;
+  }
+
+  .calendar-week-compact .calendar-badge {
+    padding: 2px 4px;
   }
 
   .calendar-badge {
