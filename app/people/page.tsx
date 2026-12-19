@@ -308,6 +308,8 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
 
 interface PersonRowProps {
   person: Person;
+  selected: boolean;
+  onSelect: (selected: boolean) => void;
   allTags: Tag[];
   eventTypes: EventType[];
   yahrzeitRelationOptions: YahrzeitRelationOption[];
@@ -315,7 +317,7 @@ interface PersonRowProps {
   onUpdate: () => void;
 }
 
-function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
+function PersonRow({ person, selected, onSelect, allTags, eventTypes, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(person.displayName);
@@ -392,6 +394,9 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
   return (
     <>
       <tr>
+        <td>
+          <input type="checkbox" aria-label={`Select ${person.displayName}`} checked={selected} onChange={(e) => onSelect(e.target.checked)} />
+        </td>
         <td>
           <button
             type="button"
@@ -501,7 +506,10 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
             </div>
           ) : (
             <div style={{ display: "flex", gap: "4px" }}>
-              <button className="btn btn-secondary" onClick={() => setEditing(true)}>Edit</button>
+              <button className="btn btn-secondary" onClick={() => {
+                setSelectedTagIds(person.personTags.map((pt) => pt.tag.id));
+                setEditing(true);
+              }}>Edit</button>
               <button className="btn btn-danger" onClick={deletePerson}>Delete</button>
             </div>
           )}
@@ -510,7 +518,7 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
 
       {expanded && (
         <tr>
-          <td colSpan={7} style={{ background: "#f8fafc", paddingLeft: "48px", paddingBottom: "12px" }}>
+          <td colSpan={8} style={{ background: "#f8fafc", paddingLeft: "48px", paddingBottom: "12px" }}>
             <div style={{ borderLeft: "3px solid #dbeafe", paddingLeft: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                 <strong style={{ fontSize: "12px", color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.05em" }}>
@@ -624,6 +632,7 @@ function NewPersonForm({ allTags, onSave, onCancel }: NewPersonFormProps) {
   return (
     <tr style={{ background: "#eff6ff" }}>
       <td></td>
+      <td></td>
       <td>
         <input
           className="input"
@@ -687,6 +696,13 @@ export default function PeoplePage() {
   const [addingPerson, setAddingPerson] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkTagId, setBulkTagId] = useState("");
+  const [sourceTypeId, setSourceTypeId] = useState("");
+  const [targetTypeId, setTargetTypeId] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState("");
+  const [bulkError, setBulkError] = useState("");
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestRequest = useRef(0);
 
@@ -715,6 +731,7 @@ export default function PeoplePage() {
       ]);
       if (requestId !== latestRequest.current) return;
       setPeople(peopleData);
+      setSelectedIds((previous) => previous.filter((id) => peopleData.some((person: Person) => person.id === id)));
       setAllTags(tagsData);
       setEventTypes(typesData);
       setYahrzeitRelationOptions(yahrzeitRelationsData);
@@ -762,6 +779,57 @@ export default function PeoplePage() {
     fetchData();
   };
 
+  const applyBulkAction = async () => {
+    const changingEvents = !!sourceTypeId || !!targetTypeId;
+    if (!selectedIds.length || (!bulkTagId && !changingEvents) ||
+      (changingEvents && (!sourceTypeId || !targetTypeId || sourceTypeId === targetTypeId))) {
+      setBulkError("Select people and a tag and/or two different event types.");
+      return;
+    }
+
+    const source = eventTypes.find((type) => type.id === Number(sourceTypeId));
+    const target = eventTypes.find((type) => type.id === Number(targetTypeId));
+    const eventCount = changingEvents
+      ? people.filter((person) => selectedIds.includes(person.id))
+          .reduce((count, person) => count + person.events.filter((event) => event.eventTypeId === Number(sourceTypeId)).length, 0)
+      : 0;
+    const description = [
+      bulkTagId && `add the ${allTags.find((tag) => tag.id === Number(bulkTagId))?.name} tag`,
+      changingEvents && `change ${eventCount} ${source?.name} event(s) to ${target?.name}${target && !target.isYahrzeit ? " (Yahrzeit name and relation will be cleared)" : ""}`,
+    ].filter(Boolean).join(" and ");
+    if (!confirm(`For ${selectedIds.length} selected people, ${description}?`)) return;
+
+    setBulkSaving(true);
+    setBulkError("");
+    setBulkMessage("");
+    try {
+      const response = await fetch("/api/people/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          personIds: selectedIds,
+          ...(bulkTagId && { tagId: Number(bulkTagId) }),
+          ...(changingEvents && { sourceEventTypeId: Number(sourceTypeId), targetEventTypeId: Number(targetTypeId) }),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not apply bulk action.");
+      setSelectedIds([]);
+      setBulkMessage(`Done: ${result.tagsAdded} tag(s) added, ${result.eventsUpdated} event(s) updated.`);
+      await fetchData();
+    } catch (error) {
+      setBulkError(error instanceof Error ? error.message : "Could not apply bulk action.");
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
+  const clearSelectionForFilter = () => {
+    latestRequest.current++;
+    setSelectedIds([]);
+    setLoading(true);
+  };
+
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
@@ -782,13 +850,13 @@ export default function PeoplePage() {
           style={{ width: "240px" }}
           placeholder="Search by name…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { clearSelectionForFilter(); setSearch(e.target.value); }}
         />
         <select
           className="input"
           style={{ width: "160px" }}
           value={tagFilter}
-          onChange={(e) => setTagFilter(e.target.value)}
+          onChange={(e) => { clearSelectionForFilter(); setTagFilter(e.target.value); }}
         >
           <option value="">All tags</option>
           {allTags.map((t) => (
@@ -799,7 +867,7 @@ export default function PeoplePage() {
           className="input"
           style={{ width: "200px" }}
           value={missingFilter}
-          onChange={(e) => setMissingFilter(e.target.value)}
+          onChange={(e) => { clearSelectionForFilter(); setMissingFilter(e.target.value); }}
         >
           <option value="">No filter</option>
           <option value="hebrewName">Missing Hebrew name</option>
@@ -809,12 +877,47 @@ export default function PeoplePage() {
         {(search || tagFilter || missingFilter) && (
           <button
             className="btn btn-secondary"
-            onClick={() => { setSearch(""); setTagFilter(""); setMissingFilter(""); }}
+            onClick={() => { clearSelectionForFilter(); setSearch(""); setTagFilter(""); setMissingFilter(""); }}
           >
             Clear filters
           </button>
         )}
       </div>
+
+      <section aria-label="Bulk actions" style={{ marginBottom: "16px", padding: "12px", background: "#f8fafc" }}>
+        <strong>Bulk actions</strong> <span>({selectedIds.length} selected)</span>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginTop: "8px" }}>
+          <label>
+            Add tag{" "}
+            <select className="input" style={{ width: "auto" }} value={bulkTagId} onChange={(e) => setBulkTagId(e.target.value)}>
+              <option value="">No change</option>
+              {allTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            </select>
+          </label>
+          <label>
+            Change events from{" "}
+            <select className="input" style={{ width: "auto" }} value={sourceTypeId} onChange={(e) => setSourceTypeId(e.target.value)}>
+              <option value="">No change</option>
+              {eventTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+            </select>
+          </label>
+          <label>
+            to{" "}
+            <select className="input" style={{ width: "auto" }} value={targetTypeId} onChange={(e) => setTargetTypeId(e.target.value)}>
+              <option value="">Choose type</option>
+              {eventTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+            </select>
+          </label>
+          <button className="btn btn-primary" onClick={applyBulkAction} disabled={bulkSaving || loading || !selectedIds.length}>
+            {bulkSaving ? "Applying…" : "Apply"}
+          </button>
+        </div>
+        <p style={{ fontSize: "12px", color: "#6b7280", marginTop: "8px" }}>
+          Select people below. Tags are added without removing existing tags. Only events of the selected source type are changed; no new events are created. Selection clears when filters change.
+        </p>
+        {bulkError && <p role="alert" style={{ color: "#b91c1c" }}>{bulkError}</p>}
+        {bulkMessage && <p role="status">{bulkMessage}</p>}
+      </section>
 
       {loadError && <p role="alert" style={{ color: "#b91c1c" }}>{loadError}</p>}
       {loading ? (
@@ -823,6 +926,15 @@ export default function PeoplePage() {
         <table className="data-table">
           <thead>
             <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Select all shown people"
+                  checked={people.length > 0 && selectedIds.length === people.length}
+                  onChange={(e) => setSelectedIds(e.target.checked ? people.map((person) => person.id) : [])}
+                  disabled={bulkSaving || people.length === 0}
+                />
+              </th>
               <th style={{ width: "24px" }}></th>
               <th>Name</th>
               <th>Hebrew Name</th>
@@ -844,6 +956,8 @@ export default function PeoplePage() {
               <PersonRow
                 key={person.id}
                 person={person}
+                selected={selectedIds.includes(person.id)}
+                onSelect={(selected) => setSelectedIds((previous) => selected ? [...previous, person.id] : previous.filter((id) => id !== person.id))}
                 allTags={allTags}
                 eventTypes={eventTypes}
                 yahrzeitRelationOptions={yahrzeitRelationOptions}
@@ -853,7 +967,7 @@ export default function PeoplePage() {
             ))}
             {people.length === 0 && !addingPerson && (
               <tr>
-                <td colSpan={7} style={{ textAlign: "center", padding: "32px", color: "#9ca3af" }}>
+                <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "#9ca3af" }}>
                   No people found.{" "}
                   <button className="btn btn-primary" onClick={() => setAddingPerson(true)}>
                     Add the first person

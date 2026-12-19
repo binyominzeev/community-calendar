@@ -176,6 +176,8 @@ Events are resolved to Gregorian dates automatically for any selected Hebrew yea
 
 Go to **People** → click **Add Person**. Fill in the name, optional Hebrew name, notes, and tags. Expand a person row to add events (Yahrzeits, Birthdays).
 
+Use **Bulk actions** to select people individually or select everyone currently shown, add an existing tag, and/or change their events from one event type to another. Other tags and event types are left unchanged. The confirmation shows how many events match; no events are created for people without a matching event. Selection is cleared when filters change.
+
 ### Calendar View
 
 Go to **Calendar**. Navigate between months or weeks and toggle between **Month** and **Week** views. On a phone, select a day in the monthly grid to see its events; days with events have a dot. The weekly view lists each day vertically. Filter by tag or event type. Export to Google Calendar (.ics) or print for the Hebrew year of the displayed period.
