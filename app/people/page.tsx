@@ -114,6 +114,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
   );
   const [newYahrzeitRelationName, setNewYahrzeitRelationName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const selectedEventType = eventTypes.find((t) => t.id === eventTypeId);
   const isYahrzeit = selectedEventType?.isYahrzeit;
@@ -121,6 +122,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError("");
     try {
       let relationId: number | undefined;
 
@@ -132,10 +134,11 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
           }
           const created = await onCreateYahrzeitRelationOption(newYahrzeitRelationName.trim());
           if (!created) {
-            setSaving(false);
-            return;
+            throw new Error("Could not create the relation option.");
           }
           relationId = created.id;
+          setYahrzeitRelationOptionId(created.id);
+          setNewYahrzeitRelationName("");
         } else if (typeof yahrzeitRelationOptionId === "number") {
           relationId = yahrzeitRelationOptionId;
         }
@@ -161,6 +164,8 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
         remarks,
         yahrzeitRelationOptionId: relationId,
       });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not save the event.");
     } finally {
       setSaving(false);
     }
@@ -281,9 +286,10 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
       <button type="submit" className="btn btn-primary" disabled={saving}>
         {saving ? "…" : "Save"}
       </button>
-      <button type="button" className="btn btn-secondary" onClick={onCancel}>
+      <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
         Cancel
       </button>
+      {error && <span role="alert" style={{ color: "#b91c1c" }}>{error}</span>}
     </form>
   );
 }
@@ -339,29 +345,36 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
   };
 
   const addEvent = async (data: EventSaveData) => {
-    await fetch("/api/events", {
+    const response = await fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...data, personId: person.id }),
     });
+    if (!response.ok) throw new Error("Could not add the event. Please try again.");
     setAddingEvent(false);
     onUpdate();
   };
 
   const updateEvent = async (eventId: number, data: EventSaveData) => {
-    await fetch(`/api/events/${eventId}`, {
+    const response = await fetch(`/api/events/${eventId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
+    if (!response.ok) throw new Error("Could not save the event. Please try again.");
     setEditingEventId(null);
     onUpdate();
   };
 
   const deleteEvent = async (eventId: number) => {
     if (!confirm("Delete this event?")) return;
-    await fetch(`/api/events/${eventId}`, { method: "DELETE" });
-    onUpdate();
+    try {
+      const response = await fetch(`/api/events/${eventId}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not delete the event. Please try again.");
+      onUpdate();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not delete the event.");
+    }
   };
 
   return (
@@ -648,10 +661,12 @@ export default function PeoplePage() {
   const [missingFilter, setMissingFilter] = useState("");
   const [addingPerson, setAddingPerson] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestRequest = useRef(0);
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++latestRequest.current;
     try {
       const params = new URLSearchParams();
       if (search) params.set("search", search);
@@ -664,18 +679,27 @@ export default function PeoplePage() {
         fetch("/api/event-types"),
         fetch("/api/yahrzeit-relations"),
       ]);
+      if (![peopleRes, tagsRes, typesRes, yahrzeitRelationsRes].every((res) => res.ok)) {
+        throw new Error("Could not load people. Please try again.");
+      }
       const [peopleData, tagsData, typesData, yahrzeitRelationsData] = await Promise.all([
         peopleRes.json(),
         tagsRes.json(),
         typesRes.json(),
         yahrzeitRelationsRes.json(),
       ]);
+      if (requestId !== latestRequest.current) return;
       setPeople(peopleData);
       setAllTags(tagsData);
       setEventTypes(typesData);
       setYahrzeitRelationOptions(yahrzeitRelationsData);
+      setLoadError("");
+    } catch {
+      if (requestId === latestRequest.current) {
+        setLoadError("Could not load people. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, [search, tagFilter, missingFilter]);
 
@@ -686,7 +710,7 @@ export default function PeoplePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name.trim() }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error("Could not create the relation option. Please try again.");
     const option = await res.json();
     setYahrzeitRelationOptions((prev) => {
       if (prev.some((p) => p.id === option.id)) return prev;
@@ -767,6 +791,7 @@ export default function PeoplePage() {
         )}
       </div>
 
+      {loadError && <p role="alert" style={{ color: "#b91c1c" }}>{loadError}</p>}
       {loading ? (
         <p style={{ color: "#6b7280" }}>Loading…</p>
       ) : (

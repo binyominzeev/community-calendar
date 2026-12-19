@@ -11,6 +11,7 @@ interface CalendarItem {
   kind: "day" | "special" | "event";
   eventType?: string;
   personName?: string;
+  yahrzeitRelation?: string;
   isYahrzeit?: boolean;
   remarks?: string | null;
   hebrewDay?: number;
@@ -119,6 +120,7 @@ function EventBadge({ ev }: { ev: CalendarItem }) {
         {isYahrzeit ? "✡ " : "🎂 "}
         {hasHebrewDate && "🇮🇱 "}
         {ev.personName}
+        {ev.yahrzeitRelation && ` (${ev.yahrzeitRelation})`}
       </span>
       <span className="calendar-badge-full">
         {isYahrzeit ? "✡ " : "🎂 "}

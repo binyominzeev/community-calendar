@@ -4,7 +4,7 @@ A modern web application for managing recurring Jewish community events based on
 
 ## Features
 
-- **People management** — maintain a permanent database of people with tags
+- **People management** — maintain a permanent database of people with tags; edit their events without leaving the expanded person
 - **Hebrew calendar events** — Yahrzeits, Birthdays, and custom event types
 - **Automatic date conversion** — Hebrew ↔ Gregorian conversion for any selected Hebrew year
 - **Calendar views** — Monthly and weekly views filterable by tag and event type

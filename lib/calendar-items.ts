@@ -13,6 +13,7 @@ export interface CalendarItem {
   // Only for kind === "event"
   eventType?: string;
   personName?: string;
+  yahrzeitRelation?: string;
   isYahrzeit?: boolean;
   remarks?: string | null;
   hebrewDay?: number;
@@ -99,6 +100,9 @@ export async function buildCalendarItems(
       const description = [source.yahrzeitRelationOption?.name, source.person.hebrewName, source.remarks]
         .filter(Boolean)
         .join("\n");
+      const yahrzeitRelation = source.eventType.isYahrzeit
+        ? source.yahrzeitRelationOption?.name
+        : undefined;
       
       const gregorianDateStr = dateKey(new Date(source.civilDate));
       const [origYear, month, day] = gregorianDateStr.split("-").map(Number);
@@ -111,11 +115,12 @@ export async function buildCalendarItems(
           items.push({
             key: `event:${source.id}:${year}:gregorian`,
             date: thisYearGregorianStr,
-            summary: `${source.eventType.name}: ${source.person.displayName}`,
+            summary: `${source.eventType.name}: ${source.person.displayName}${yahrzeitRelation ? ` (${yahrzeitRelation})` : ""}`,
             description: description || undefined,
             kind: "event",
             eventType: source.eventType.name,
             personName: source.person.displayName,
+            yahrzeitRelation,
             isYahrzeit: source.eventType.isYahrzeit,
             remarks: source.remarks,
             hebrewDay: source.hebrewDay,
@@ -137,6 +142,9 @@ export async function buildCalendarItems(
         const description = [source?.yahrzeitRelationOption?.name, source?.person.hebrewName, ev.remarks]
           .filter(Boolean)
           .join("\n");
+        const yahrzeitRelation = ev.isYahrzeit
+          ? source?.yahrzeitRelationOption?.name
+          : undefined;
         
         const hasGregorianDate = !!source?.civilDate;
         const gregorianDateStr = source?.civilDate 
@@ -146,11 +154,12 @@ export async function buildCalendarItems(
         items.push({
           key: `event:${ev.eventId}:${year}`,
           date: key,
-          summary: `${ev.eventType}: ${ev.personName}`,
+          summary: `${ev.eventType}: ${ev.personName}${yahrzeitRelation ? ` (${yahrzeitRelation})` : ""}`,
           description: description || undefined,
           kind: "event",
           eventType: ev.eventType,
           personName: ev.personName,
+          yahrzeitRelation,
           isYahrzeit: ev.isYahrzeit,
           remarks: ev.remarks,
           hebrewDay: ev.day,
