@@ -6,6 +6,8 @@ The Import page now includes a **dynamic column configuration panel** that allow
 
 The default columns match the Hungarian sheet layout: Name, Occasion, Hebrew Date, and Deceased Hebrew Name. Pasting a header row also maps known headings (including `Név`, `Alkalom`, `Időpont Héber`, and `Héber név`) automatically. Without headings, values map by visible column order, except the four-column Hungarian layout is recognized by its occasion values.
 
+When a recognized heading or Hungarian sheet layout maps to a hidden field, that column is automatically displayed and saved in the column configuration. `Héber név` is **Deceased Hebrew Name**, distinct from **Person's Hebrew Name**.
+
 ## Features
 
 ### 🔧 Column Management Panel

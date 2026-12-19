@@ -34,7 +34,7 @@ const ALL_AVAILABLE_COLUMNS: ColumnConfig[] = [
   { key: "occasion", label: "Occasion", width: 150, placeholder: "Jorcajt apja / Születésnap" },
   { key: "hebrewDate", label: "Hebrew Date", width: 120, placeholder: "Kiszlév 12" },
   { key: "yahrzeitName", label: "Deceased Hebrew Name", width: 180, placeholder: "Gerson Aharon ben Joszéf" },
-  { key: "hebrewName", label: "Hebrew Name", width: 140, placeholder: "משה כהן" },
+  { key: "hebrewName", label: "Person's Hebrew Name", width: 160, placeholder: "משה כהן" },
   { key: "notes", label: "Notes", width: 140, placeholder: "" },
   { key: "tags", label: "Tags (comma sep.)", width: 140, placeholder: "NF, BJ" },
   { key: "eventType", label: "Event Type", width: 100, placeholder: "Yahrzeit" },
@@ -208,10 +208,12 @@ export default function ImportPage() {
           alkalom: "occasion",
           "hebrew date": "hebrewDate",
           "idopont heber": "hebrewDate",
+          "deceased hebrew name": "yahrzeitName",
           "yahrzeit name": "yahrzeitName",
           "memorial hebrew name": "yahrzeitName",
           "heber nev": "yahrzeitName",
           "hebrew name": "hebrewName",
+          "person's hebrew name": "hebrewName",
           notes: "notes",
           tags: "tags",
           "event type": "eventType",
@@ -236,15 +238,28 @@ export default function ImportPage() {
         "hebrewDate",
         "yahrzeitName",
       ];
+      const detectedFields = hasHeaderRow
+        ? headerFields
+        : hasHungarianSheetShape ? sheetFields : null;
+
+      if (detectedFields) {
+        const missingColumns = ALL_AVAILABLE_COLUMNS.filter(
+          (col) => detectedFields.includes(col.key) && !columns.some((active) => active.key === col.key)
+        );
+        if (missingColumns.length > 0) {
+          const nextColumns = [...columns, ...missingColumns];
+          setColumns(nextColumns);
+          saveColumnsToStorage(nextColumns);
+        }
+      }
 
       setRows((prev) => {
         const updated = [...prev];
         dataRows.forEach((cols, ri) => {
           if (ri >= updated.length) updated.push({ ...EMPTY_ROW });
           const row = { ...updated[ri] };
-          if (hasHeaderRow || hasHungarianSheetShape) {
-            const fields = hasHeaderRow ? headerFields : sheetFields;
-            fields.forEach((key, ci) => {
+          if (detectedFields) {
+            detectedFields.forEach((key, ci) => {
               if (key && ci < cols.length) row[key] = cols[ci].trim();
             });
           } else {
@@ -328,6 +343,9 @@ export default function ImportPage() {
           <h1 style={{ fontSize: "20px", fontWeight: 700 }}>Import</h1>
           <p style={{ color: "#6b7280", fontSize: "13px", marginTop: "4px" }}>
             Paste directly from Excel/Google Sheets, or type rows manually. The Hungarian sheet format (Név, Alkalom, Időpont Héber, Héber név) is supported.
+          </p>
+          <p style={{ color: "#6b7280", fontSize: "13px", marginTop: "4px" }}>
+            In this sheet, Héber név means the deceased&apos;s Hebrew name, not the person&apos;s own Hebrew name.
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
