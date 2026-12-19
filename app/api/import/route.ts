@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { parseHebrewDateString, parseGregorianDateString, gregorianToHebrew } from "@/lib/hebcal";
+import { parseImportOccasion } from "@/lib/import-utils";
 import { triggerSyncAll } from "@/lib/google-sync";
 
 interface ImportRow {
   displayName: string;
+  occasion?: string;
+  yahrzeitName?: string;
   hebrewName?: string;
   notes?: string;
   tags?: string; // comma-separated tag names
@@ -28,6 +31,16 @@ export async function POST(req: NextRequest) {
     const row = rows[i];
     if (!row.displayName?.trim()) {
       results.push({ row: i, status: "error", message: "displayName is required" });
+      continue;
+    }
+
+    const occasion = row.occasion?.trim() ? parseImportOccasion(row.occasion) : null;
+    if (row.occasion?.trim() && !occasion) {
+      results.push({
+        row: i,
+        status: "error",
+        message: `Unsupported occasion: ${row.occasion}`,
+      });
       continue;
     }
 
@@ -75,7 +88,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Handle event
-      if (row.eventType?.trim()) {
+      if (row.eventType?.trim() || occasion) {
         // Parse dates: prioritize civilDate, fallback to hebrewDate
         let parsed: { day: number; month: number } | null = null;
         let civilDate: Date | null = null;
@@ -115,14 +128,70 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        let eventType = await prisma.eventType.findUnique({
-          where: { name: row.eventType.trim() },
-        });
-        if (!eventType) {
-          eventType = await prisma.eventType.create({
-            data: { name: row.eventType.trim() },
+        let eventType;
+        if (occasion?.kind === "yahrzeit") {
+          eventType = await prisma.eventType.findFirst({
+            where: { isYahrzeit: true },
           });
+          if (!eventType) {
+            eventType = await prisma.eventType.findFirst({
+              where: { name: { in: ["Jorcajt", "Jorcájt", "Jorcait", "Yahrzeit"] } },
+            });
+          }
+          if (eventType && !eventType.isYahrzeit) {
+            eventType = await prisma.eventType.update({
+              where: { id: eventType.id },
+              data: { isYahrzeit: true },
+            });
+          }
+          if (!eventType) {
+            eventType = await prisma.eventType.create({
+              data: { name: "Jorcajt", isYahrzeit: true },
+            });
+          }
+        } else if (occasion?.kind === "birthday") {
+          eventType = await prisma.eventType.findFirst({
+            where: { name: { in: ["Birthday", "Születésnap"] } },
+          });
+          if (!eventType) {
+            eventType = await prisma.eventType.create({ data: { name: "Birthday" } });
+          }
+        } else {
+          const typeName = row.eventType!.trim();
+          const isYahrzeitName = /^(jorcajt|yahrzeit)$/i.test(
+            typeName.normalize("NFD").replace(/\p{Diacritic}/gu, "")
+          );
+          eventType = await prisma.eventType.findUnique({
+            where: { name: typeName },
+          });
+          if (eventType && isYahrzeitName && !eventType.isYahrzeit) {
+            eventType = await prisma.eventType.update({
+              where: { id: eventType.id },
+              data: { isYahrzeit: true },
+            });
+          }
+          if (!eventType) {
+            eventType = await prisma.eventType.create({
+              data: { name: typeName, isYahrzeit: isYahrzeitName },
+            });
+          }
         }
+
+        let yahrzeitRelationOptionId: number | null = null;
+        if (occasion?.kind === "yahrzeit" && occasion.relationName) {
+          let relation = await prisma.yahrzeitRelationOption.findFirst({
+            where: { name: { equals: occasion.relationName } },
+          });
+          if (!relation) {
+            relation = await prisma.yahrzeitRelationOption.create({
+              data: { name: occasion.relationName },
+            });
+          }
+          yahrzeitRelationOptionId = relation.id;
+        }
+        const yahrzeitName = eventType.isYahrzeit
+          ? row.yahrzeitName?.trim() || null
+          : null;
 
         // Check for duplicate event
         const existingEvent = await prisma.event.findFirst({
@@ -131,17 +200,21 @@ export async function POST(req: NextRequest) {
             hebrewDay: parsed.day,
             hebrewMonth: parsed.month,
             eventTypeId: eventType.id,
+            yahrzeitRelationOptionId,
+            yahrzeitName,
           },
         });
 
         if (existingEvent) {
           // If we have new data (civilDate/eventYear), update the existing event
-          if (civilDate || eventYear) {
+          if (civilDate || eventYear || yahrzeitName) {
             await prisma.event.update({
               where: { id: existingEvent.id },
               data: {
                 civilDate: civilDate || existingEvent.civilDate,
                 eventYear: eventYear || existingEvent.eventYear,
+                yahrzeitName: yahrzeitName || existingEvent.yahrzeitName,
+                remarks: row.remarks?.trim() || existingEvent.remarks,
               },
             });
             results.push({
@@ -164,8 +237,10 @@ export async function POST(req: NextRequest) {
               eventTypeId: eventType.id,
               hebrewDay: parsed.day,
               hebrewMonth: parsed.month,
+              yahrzeitRelationOptionId,
               civilDate: civilDate,
               eventYear: eventYear,
+              yahrzeitName,
               remarks: row.remarks?.trim() || null,
             },
           });

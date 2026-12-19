@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
     hebrewMonth,
     civilDate,
     eventYear,
+    yahrzeitName,
     remarks,
     yahrzeitRelationOptionId,
   } = body;
@@ -145,6 +146,7 @@ export async function POST(req: NextRequest) {
       hebrewMonth: resolvedHebrewMonth,
       civilDate: parsedCivilDate,
       eventYear: parsedEventYear,
+      yahrzeitName: eventType.isYahrzeit ? yahrzeitName?.trim() || null : null,
       remarks: remarks?.trim() || null,
     },
     include: {

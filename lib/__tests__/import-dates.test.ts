@@ -1,4 +1,5 @@
 import { parseGregorianDateString, parseHebrewDateString, gregorianToHebrew } from "../hebcal";
+import { parseImportOccasion } from "../import-utils";
 
 describe("Import date parsing", () => {
   describe("parseGregorianDateString", () => {
@@ -109,6 +110,10 @@ describe("Import date parsing", () => {
       expect(result).toEqual({ day: 28, month: 5 });
     });
 
+    it("should parse the Niszán spelling used in the Hungarian spreadsheet", () => {
+      expect(parseHebrewDateString("Niszan 16")).toEqual({ day: 16, month: 1 });
+    });
+
     it("should parse 'Iyyar' variant (English format)", () => {
       const result = parseHebrewDateString("24 Iyyar");
       expect(result).toEqual({ day: 24, month: 2 });
@@ -152,6 +157,24 @@ describe("Import date parsing", () => {
     it("should reject invalid day number in Hungarian format", () => {
       const result = parseHebrewDateString("Tishrei 32");
       expect(result).toBeNull();
+    });
+  });
+
+  describe("parseImportOccasion", () => {
+    it("should map Hungarian birthdays and Yahrzeit relations", () => {
+      expect(parseImportOccasion("születésnap")).toEqual({ kind: "birthday" });
+      expect(parseImportOccasion("jorcajt apja")).toEqual({
+        kind: "yahrzeit",
+        relationName: "Apa",
+      });
+      expect(parseImportOccasion("jorcajt testvér")).toEqual({
+        kind: "yahrzeit",
+        relationName: "Testvér",
+      });
+    });
+
+    it("should reject unknown occasions rather than silently using the default type", () => {
+      expect(parseImportOccasion("something else")).toBeNull();
     });
   });
 

@@ -97,7 +97,7 @@ export async function buildCalendarItems(
     for (const source of dbEvents) {
       if (!source.civilDate || !source.eventYear || source.eventType.isYahrzeit) continue;
       
-      const description = [source.yahrzeitRelationOption?.name, source.person.hebrewName, source.remarks]
+      const description = [source.yahrzeitRelationOption?.name, source.yahrzeitName, source.person.hebrewName, source.remarks]
         .filter(Boolean)
         .join("\n");
       const yahrzeitRelation = source.eventType.isYahrzeit
@@ -139,7 +139,7 @@ export async function buildCalendarItems(
         const key = dateKey(ev.gregDate);
         if (key < startKey || key > endKey) continue;
         const source = sourceById.get(ev.eventId);
-        const description = [source?.yahrzeitRelationOption?.name, source?.person.hebrewName, ev.remarks]
+        const description = [source?.yahrzeitRelationOption?.name, source?.yahrzeitName, source?.person.hebrewName, ev.remarks]
           .filter(Boolean)
           .join("\n");
         const yahrzeitRelation = ev.isYahrzeit

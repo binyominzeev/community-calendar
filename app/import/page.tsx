@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import { parseImportOccasion } from "@/lib/import-utils";
 
 interface ImportRow {
   displayName: string;
+  occasion: string;
+  yahrzeitName: string;
   hebrewName: string;
   notes: string;
   tags: string;
@@ -28,20 +31,24 @@ interface ColumnConfig {
 
 const ALL_AVAILABLE_COLUMNS: ColumnConfig[] = [
   { key: "displayName", label: "Name *", width: 160, placeholder: "Moshe Cohen" },
+  { key: "occasion", label: "Occasion", width: 150, placeholder: "Jorcajt apja / Születésnap" },
+  { key: "hebrewDate", label: "Hebrew Date", width: 120, placeholder: "Kiszlév 12" },
+  { key: "yahrzeitName", label: "Deceased Hebrew Name", width: 180, placeholder: "Gerson Aharon ben Joszéf" },
   { key: "hebrewName", label: "Hebrew Name", width: 140, placeholder: "משה כהן" },
   { key: "notes", label: "Notes", width: 140, placeholder: "" },
   { key: "tags", label: "Tags (comma sep.)", width: 140, placeholder: "NF, BJ" },
   { key: "eventType", label: "Event Type", width: 100, placeholder: "Yahrzeit" },
   { key: "civilDate", label: "Gregorian Date (YYYY-MM-DD)", width: 150, placeholder: "2000-01-15" },
-  { key: "hebrewDate", label: "Hebrew Date", width: 120, placeholder: "7 Tishrei" },
   { key: "remarks", label: "Remarks", width: 140, placeholder: "" },
 ];
 
-const DEFAULT_COLUMNS = ALL_AVAILABLE_COLUMNS;
+const DEFAULT_COLUMNS = ALL_AVAILABLE_COLUMNS.slice(0, 4);
 const STORAGE_KEY = "importColumnConfig";
 
 const EMPTY_ROW: ImportRow = {
   displayName: "",
+  occasion: "",
+  yahrzeitName: "",
   hebrewName: "",
   notes: "",
   tags: "",
@@ -187,17 +194,64 @@ export default function ImportPage() {
         .trim()
         .split("\n")
         .map((line) => line.split("\t"));
+      const fieldForHeader = (header: string): keyof ImportRow | null => {
+        const normalized = header
+          .replace(/^\uFEFF/, "")
+          .trim()
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/\p{Diacritic}/gu, "");
+        const headers: Record<string, keyof ImportRow> = {
+          name: "displayName",
+          nev: "displayName",
+          occasion: "occasion",
+          alkalom: "occasion",
+          "hebrew date": "hebrewDate",
+          "idopont heber": "hebrewDate",
+          "yahrzeit name": "yahrzeitName",
+          "memorial hebrew name": "yahrzeitName",
+          "heber nev": "yahrzeitName",
+          "hebrew name": "hebrewName",
+          notes: "notes",
+          tags: "tags",
+          "event type": "eventType",
+          "gregorian date": "civilDate",
+          "gregorian date (yyyy-mm-dd)": "civilDate",
+          remarks: "remarks",
+        };
+        return headers[normalized] ?? null;
+      };
+      const headerFields = pastedRows[0].map(fieldForHeader);
+      const hasHeaderRow =
+        headerFields.filter(Boolean).length >= 2 &&
+        headerFields.includes("displayName");
+      const hasHungarianSheetShape =
+        !hasHeaderRow &&
+        pastedRows[0].length >= 4 &&
+        pastedRows.some((cols) => parseImportOccasion(cols[1]?.trim() ?? "") !== null);
+      const dataRows = hasHeaderRow ? pastedRows.slice(1) : pastedRows;
+      const sheetFields: (keyof ImportRow)[] = [
+        "displayName",
+        "occasion",
+        "hebrewDate",
+        "yahrzeitName",
+      ];
 
       setRows((prev) => {
         const updated = [...prev];
-        pastedRows.forEach((cols, ri) => {
+        dataRows.forEach((cols, ri) => {
           if (ri >= updated.length) updated.push({ ...EMPTY_ROW });
           const row = { ...updated[ri] };
-          columns.forEach((col, ci) => {
-            if (ci < cols.length) {
-              (row as Record<string, string>)[col.key] = cols[ci].trim();
-            }
-          });
+          if (hasHeaderRow || hasHungarianSheetShape) {
+            const fields = hasHeaderRow ? headerFields : sheetFields;
+            fields.forEach((key, ci) => {
+              if (key && ci < cols.length) row[key] = cols[ci].trim();
+            });
+          } else {
+            columns.forEach((col, ci) => {
+              if (ci < cols.length) row[col.key] = cols[ci].trim();
+            });
+          }
           updated[ri] = row;
         });
         // Ensure there are always some empty rows at the bottom
@@ -249,7 +303,7 @@ export default function ImportPage() {
       // Add global eventType to all rows
       const rowsWithEventType = nonEmpty.map((r) => ({
         ...r,
-        eventType: globalEventType,
+        eventType: r.eventType.trim() || globalEventType,
       }));
 
       const res = await fetch("/api/import", {
@@ -273,7 +327,7 @@ export default function ImportPage() {
         <div>
           <h1 style={{ fontSize: "20px", fontWeight: 700 }}>Import</h1>
           <p style={{ color: "#6b7280", fontSize: "13px", marginTop: "4px" }}>
-            Paste directly from Excel/Google Sheets, or type rows manually. Use either Gregorian or Hebrew date (or both).
+            Paste directly from Excel/Google Sheets, or type rows manually. The Hungarian sheet format (Név, Alkalom, Időpont Héber, Héber név) is supported.
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
@@ -324,7 +378,7 @@ export default function ImportPage() {
           )}
         </select>
         <span style={{ fontSize: "12px", color: "#1e40af" }}>
-          → All imported rows will have this event type
+          → Used for rows without a recognized occasion
         </span>
       </div>
 
@@ -566,7 +620,7 @@ export default function ImportPage() {
 
       <div style={{ marginTop: "12px", fontSize: "12px", color: "#9ca3af" }}>
         <div>Tip: Copy columns from Excel and paste into this table. Columns will map in order: {columns.map((c) => c.label).join(" → ")}</div>
-        <div style={{ marginTop: "8px" }}>Date format: Gregorian as YYYY-MM-DD (e.g. 2000-01-15) or Hebrew as &quot;day Month&quot; (e.g. 7 Tishrei) or &quot;Month day&quot; (e.g. Tisri 7). Duplicates will be skipped.</div>
+        <div style={{ marginTop: "8px" }}>Date format: Gregorian as YYYY-MM-DD (e.g. 2000-01-15) or Hebrew as &quot;day Month&quot; (e.g. 7 Tishrei) or &quot;Month day&quot; (e.g. Kiszlév 12). Hungarian sheet headings are detected when pasted.</div>
         <div style={{ marginTop: "8px" }}>For event import: each row needs Name and at least one date (Gregorian or Hebrew). The Event Type is set at the top in the dropdown.</div>
         <div style={{ marginTop: "8px" }}>Use the &quot;⚙ Columns&quot; button to customize column order and visibility. Your configuration is automatically saved.</div>
       </div>

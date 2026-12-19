@@ -3,6 +3,14 @@
 ## Overview
 Extended the existing Import functionality to support both Gregorian (YYYY-MM-DD) and Hebrew date formats for birthday/event entries, with automatic duplicate detection.
 
+## Hungarian Yahrzeit Spreadsheet
+
+The default import columns match the sheet layout: `Név`, `Alkalom`, `Időpont Héber`, and `Héber név`. When a header row is pasted, these headings are detected even if the user's column order differs. The final column is stored as the deceased's Hebrew name on the event; it does not overwrite the living person's Hebrew name.
+
+`Születésnap` imports as a birthday. `Jorcajt` plus its following relationship (for example `jorcajt apja`, `jorcajt anyja`, `jorcajt nagyapa`, or `jorcajt testvér`) imports as a Yahrzeit and a separate relationship option. New relationship labels are added as needed. Hungarian month spellings, including `Niszan` and `Ádár (I)`/`Ádár (II)`, are supported. The existing month numbers 12 and 13 store Adar I and Adar II separately; no month-schema change is needed.
+
+Rows with an unknown occasion or an unparseable date are reported rather than silently imported as another event type. A value such as `Ádár ?` therefore needs correction before its event can be imported.
+
 ## Changes Made
 
 ### 1. Frontend Changes (`app/import/page.tsx`)
@@ -160,7 +168,7 @@ Enhanced POST handler with:
 
 ## Testing
 
-### Date Parsing Tests (8/8 passing)
+### Date Parsing Coverage
 ✓ Valid YYYY-MM-DD dates
 ✓ December dates
 ✓ Leap year Feb 29
@@ -169,6 +177,8 @@ Enhanced POST handler with:
 ✓ Wrong format (slashes)
 ✓ Feb 30 (invalid)
 ✓ Completely invalid input
+✓ Hungarian `Niszan` spelling and separate Adar I/II month values
+✓ Hungarian birthday and Yahrzeit relationship parsing, including unknown occasions
 
 ### Hebrew Date Parsing
 ✓ Existing functionality preserved
@@ -196,8 +206,6 @@ Enhanced POST handler with:
 
 ## Backward Compatibility
 
-✓ Fully backward compatible
-- Existing hebrewDate imports continue to work
-- No schema changes
-- civilDate is optional field
-- All existing event types and functionality preserved
+- Existing Gregorian and Hebrew date imports continue to work.
+- A migration adds the optional `Event.yahrzeitName` field; existing events are unchanged.
+- `civilDate` remains optional, and existing event types are preserved.

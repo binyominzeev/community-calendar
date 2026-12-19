@@ -4,6 +4,8 @@
 
 The Import page now includes a **dynamic column configuration panel** that allows users to customize which columns are visible, in what order, and add/remove them as needed.
 
+The default columns match the Hungarian sheet layout: Name, Occasion, Hebrew Date, and Deceased Hebrew Name. Pasting a header row also maps known headings (including `Név`, `Alkalom`, `Időpont Héber`, and `Héber név`) automatically. Without headings, values map by visible column order, except the four-column Hungarian layout is recognized by its occasion values.
+
 ## Features
 
 ### 🔧 Column Management Panel
@@ -22,12 +24,14 @@ Shows currently visible columns with per-column controls:
 #### Add Columns Section
 Displays all available columns not currently shown. Click to add:
 - Name *
+- Occasion
+- Hebrew Date
+- Deceased Hebrew Name
 - Hebrew Name
 - Notes
 - Tags (comma sep.)
 - Event Type
 - Gregorian Date (YYYY-MM-DD)
-- Hebrew Date
 - Remarks
 
 #### Reset Button
@@ -35,10 +39,7 @@ Resets columns to the default configuration.
 
 ### 📋 Column State Persistence
 
-The column configuration is stored in component state (React). Note:
-- Configuration is **not persisted** between page reloads
-- Configuration **persists** while navigating away and coming back (if same session)
-- To preserve custom column layouts across sessions, consider localStorage (future enhancement)
+The column configuration is saved in `localStorage` and restored after page reloads.
 
 ## User Workflow
 
@@ -107,7 +108,7 @@ Changes are applied immediately to the table display.
 
 ### Paste Mapping
 
-When pasting data, columns are mapped by their current position, not by name:
+When pasting data with recognized headings, columns are mapped by heading. Without headings, values map by their current position:
 
 ```
 Pasted columns (in order): [Col1, Col2, Col3]
@@ -115,27 +116,28 @@ Active columns (in order): [Name*, Hebrew Date, Event Type]
 Mapping: Col1 → Name*, Col2 → Hebrew Date, Col3 → Event Type
 ```
 
-This allows flexibility in matching any Excel format without header row parsing.
+This keeps headerless imports flexible while also supporting recognized spreadsheet headings.
 
 ## Available All Columns
 
-The system includes 8 configurable fields:
+The system includes 10 configurable fields:
 
 1. **Name*** (required for each row)
-2. **Hebrew Name** (optional)
-3. **Notes** (optional)
-4. **Tags** (comma-separated)
-5. **Event Type** (determines person's events)
-6. **Gregorian Date** (YYYY-MM-DD format)
-7. **Hebrew Date** (e.g., "7 Tishrei")
-8. **Remarks** (event-specific notes)
+2. **Occasion** (for example `Születésnap` or `jorcajt apja`)
+3. **Hebrew Date** (for example `Kiszlév 12`)
+4. **Deceased Hebrew Name** (stored on the Yahrzeit event)
+5. **Hebrew Name** (the person's own Hebrew name)
+6. **Notes** (optional)
+7. **Tags** (comma-separated)
+8. **Event Type** (fallback for rows without a recognized occasion)
+9. **Gregorian Date** (YYYY-MM-DD format)
+10. **Remarks** (event-specific notes)
 
 Fields marked with * are required for successful import.
 
 ## Future Enhancements
 
 ### Possible improvements:
-- [ ] Save column layout to localStorage (persist across sessions)
 - [ ] Export/import column configurations as profiles
 - [ ] Drag-and-drop column reordering (instead of ▲/▼)
 - [ ] Column width customization

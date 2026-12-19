@@ -196,49 +196,38 @@ export function parseHebrewDateString(input: string): {
   if (parts.length < 2) return null;
 
   const monthMap: Record<string, number> = {
-    // English and Hungarian variants (English first to avoid duplicates)
+    // English and Hungarian transliterations
     nisan: 1,
-    niszán: 1,
+    niszan: 1,
     iyyar: 2,
     iyar: 2,
-    ijár: 2,
+    ijar: 2,
     sivan: 3,
-    sziván: 3,
+    szivan: 3,
     tamuz: 4,
     tammuz: 4,
-    támuz: 4,
     av: 5,
-    áv: 5,
     elul: 6,
-    elúl: 6,
     tishrei: 7,
     tishri: 7,
     tisri: 7,
-    tiszrí: 7,
+    tiszri: 7,
     cheshvan: 8,
     marcheshvan: 8,
-    chesván: 8,
+    chesvan: 8,
     kislev: 9,
-    kiszlév: 9,
+    kiszlev: 9,
     tevet: 10,
-    tévét: 10,
     shvat: 11,
     shevat: 11,
-    svát: 11,
+    svat: 11,
     adar: 12,
-    ádár: 12,
     "adar i": 12,
     "adar 1": 12,
-    "ádár i": 12,
-    "ádár 1": 12,
     "adar (i)": 12,
-    "ádár (i)": 12,
     "adar ii": 13,
     "adar 2": 13,
-    "ádár ii": 13,
-    "ádár 2": 13,
     "adar (ii)": 13,
-    "ádár (ii)": 13,
   };
 
   let day: number | null = null;
@@ -248,7 +237,7 @@ export function parseHebrewDateString(input: string): {
   const firstAsNumber = parseInt(parts[0], 10);
   if (!isNaN(firstAsNumber) && firstAsNumber > 0 && firstAsNumber <= 31) {
     day = firstAsNumber;
-    const monthStr = parts.slice(1).join(" ").toLowerCase();
+    const monthStr = parts.slice(1).join(" ").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
     month = monthMap[monthStr];
     if (month) return { day, month };
   }
@@ -257,7 +246,7 @@ export function parseHebrewDateString(input: string): {
   const lastAsNumber = parseInt(parts[parts.length - 1], 10);
   if (!isNaN(lastAsNumber) && lastAsNumber > 0 && lastAsNumber <= 31) {
     day = lastAsNumber;
-    const monthStr = parts.slice(0, -1).join(" ").toLowerCase();
+    const monthStr = parts.slice(0, -1).join(" ").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
     month = monthMap[monthStr];
     if (month) return { day, month };
   }

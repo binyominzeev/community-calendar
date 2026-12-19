@@ -30,6 +30,7 @@ interface EventRecord {
   hebrewMonth: number;
   civilDate: string | null;
   eventYear: number | null;
+  yahrzeitName: string | null;
   remarks: string | null;
 }
 
@@ -87,6 +88,7 @@ interface EventSaveData {
   hebrewMonth: number;
   civilDate?: string;
   eventYear?: number;
+  yahrzeitName: string;
   remarks: string;
   yahrzeitRelationOptionId?: number;
 }
@@ -108,6 +110,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
   const [eventYear, setEventYear] = useState(
     initial?.eventYear ? String(initial.eventYear) : ""
   );
+  const [yahrzeitName, setYahrzeitName] = useState(initial?.yahrzeitName ?? "");
   const [remarks, setRemarks] = useState(initial?.remarks ?? "");
   const [yahrzeitRelationOptionId, setYahrzeitRelationOptionId] = useState<number | "new" | "">(
     initial?.yahrzeitRelationOptionId ?? ""
@@ -161,6 +164,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
         hebrewMonth,
         civilDate: civilDate || undefined,
         eventYear: parsedEventYear,
+        yahrzeitName,
         remarks,
         yahrzeitRelationOptionId: relationId,
       });
@@ -183,6 +187,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
           if (!nextType?.isYahrzeit) {
             setYahrzeitRelationOptionId("");
             setNewYahrzeitRelationName("");
+            setYahrzeitName("");
           }
           setEventTypeId(nextId);
         }}
@@ -225,6 +230,13 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
               placeholder="Uj kapcsolat neve"
             />
           )}
+          <input
+            className="input"
+            style={{ width: "220px" }}
+            value={yahrzeitName}
+            onChange={(e) => setYahrzeitName(e.target.value)}
+            placeholder="Deceased Hebrew name (optional)"
+          />
         </>
       )}
       <select
@@ -533,6 +545,9 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
                       </span>
                       {ev.eventType.isYahrzeit && ev.yahrzeitRelationOption && (
                         <span className="badge badge-blue">{ev.yahrzeitRelationOption.name}</span>
+                      )}
+                      {ev.eventType.isYahrzeit && ev.yahrzeitName && (
+                        <span style={{ color: "#374151", fontSize: "12px" }}>{ev.yahrzeitName}</span>
                       )}
                       <HebrewDateDisplay day={ev.hebrewDay} month={ev.hebrewMonth} />
                       {ev.civilDate && !ev.eventType.isYahrzeit && (

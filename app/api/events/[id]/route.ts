@@ -49,6 +49,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     hebrewMonth,
     civilDate,
     eventYear,
+    yahrzeitName,
     remarks,
     yahrzeitRelationOptionId,
   } = body;
@@ -125,6 +126,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       hebrewMonth: resolvedHebrewMonth,
       civilDate: parsedCivilDate,
       eventYear: parsedEventYear,
+      yahrzeitName: eventType.isYahrzeit ? yahrzeitName?.trim() || null : null,
       remarks: remarks?.trim() || null,
     },
     include: {
