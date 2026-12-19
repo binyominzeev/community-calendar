@@ -535,7 +535,7 @@ function PersonRow({ person, allTags, eventTypes, yahrzeitRelationOptions, onCre
                         <span className="badge badge-blue">{ev.yahrzeitRelationOption.name}</span>
                       )}
                       <HebrewDateDisplay day={ev.hebrewDay} month={ev.hebrewMonth} />
-                      {ev.civilDate && (
+                      {ev.civilDate && !ev.eventType.isYahrzeit && (
                         <span style={{ color: "#6b7280", fontSize: "12px" }}>
                           {toDateInputValue(ev.civilDate)}
                         </span>

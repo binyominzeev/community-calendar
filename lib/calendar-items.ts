@@ -95,7 +95,7 @@ export async function buildCalendarItems(
     
     // Process events with Gregorian dates - they appear on the same calendar day each year
     for (const source of dbEvents) {
-      if (!source.civilDate || !source.eventYear) continue;
+      if (!source.civilDate || !source.eventYear || source.eventType.isYahrzeit) continue;
       
       const description = [source.yahrzeitRelationOption?.name, source.person.hebrewName, source.remarks]
         .filter(Boolean)
