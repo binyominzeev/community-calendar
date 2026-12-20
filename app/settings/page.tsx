@@ -32,6 +32,7 @@ function PublicLayersSection() {
   const [error, setError] = useState("");
   const [savedId, setSavedId] = useState<number | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [bulkResult, setBulkResult] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -77,19 +78,47 @@ function PublicLayersSection() {
     }
   };
 
+  const setLayerEventsPublic = async (layer: PublicLayerSetting, isPublic: boolean) => {
+    const action = isPublic ? "publish" : "make private";
+    if (!confirm(
+      `${action === "publish" ? "Publish" : "Make private"} every existing event belonging to people tagged ${layer.internalKey}? ` +
+      "This changes each event globally, including in its other enabled public layers."
+    )) return;
+    setError("");
+    setSavedId(null);
+    setBulkResult("");
+    setSavingId(layer.id);
+    try {
+      const res = await fetch("/api/events/publication", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ layerId: layer.id, isPublic }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not update events.");
+      setBulkResult(`${data.updated} event(s) ${isPublic ? "published" : "made private"} for ${layer.internalKey}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update events.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   return (
     <section style={{ marginBottom: "40px" }}>
       <h2 style={{ fontSize: "16px", fontWeight: 600, marginBottom: "12px" }}>Public calendar layers</h2>
       <p style={{ color: "#6b7280", fontSize: "13px", marginBottom: "12px" }}>
         A saved public name makes the layer available to everyone without signing in.
-        Its people&apos;s calendar events, including names and remarks, will be public.
+        Only events explicitly marked public are shown, including their names and remarks.
+        A public event appears in every enabled layer matching its person&apos;s tags.
         Clear the name and save to hide a layer. <a href="/public">Open public calendar</a>
       </p>
       {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
+      {bulkResult && <p role="status">{bulkResult}</p>}
       {layers.map((layer) => (
         <div key={layer.id} style={{ maxWidth: "500px", marginBottom: "16px", padding: "12px", border: "1px solid #e5e7eb" }}>
           <h3 style={{ fontWeight: 600 }}>{layer.internalKey}{layer.tag && layer.tag.name !== layer.internalKey ? ` (${layer.tag.name})` : ""}</h3>
-          {!layer.tag && <p style={{ color: "#b45309", fontSize: "13px" }}>The linked tag is missing. Restore the original tag to enable this layer.</p>}
+          {!layer.tag && <p style={{ color: "#b45309", fontSize: "13px" }}>The tag is not linked. Restore the original tag if needed, then save these settings.</p>}
           <label style={{ display: "block", marginTop: "8px" }}>
             Public name
             <input className="input" style={{ width: "100%" }} maxLength={200} disabled={savingId !== null} value={layer.publicName ?? ""}
@@ -102,6 +131,14 @@ function PublicLayersSection() {
           </label>
           <button type="button" className="btn btn-primary" style={{ marginTop: "8px" }} disabled={savingId !== null} onClick={() => save(layer)}>Save</button>
           {savedId === layer.id && <span role="status" style={{ marginLeft: "8px" }}>Saved.</span>}
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" }}>
+            <button type="button" className="btn btn-secondary" disabled={savingId !== null || !layer.tag} onClick={() => setLayerEventsPublic(layer, true)}>
+              Publish all {layer.internalKey} events
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={savingId !== null || !layer.tag} onClick={() => setLayerEventsPublic(layer, false)}>
+              Make all {layer.internalKey} events private
+            </button>
+          </div>
         </div>
       ))}
     </section>

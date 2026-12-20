@@ -28,6 +28,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Range too large" }, { status: 400 });
   }
 
-  const items = await buildCalendarItems(from, to, { tag, type: typeFilter });
+  const items = await buildCalendarItems(from, to, { tag, type: typeFilter, includeVisibility: true });
   return NextResponse.json({ items });
 }

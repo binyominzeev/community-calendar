@@ -19,6 +19,12 @@ interface YahrzeitRelationOption {
   name: string;
 }
 
+interface PublicLayerSetting {
+  id: number;
+  tagId: number | null;
+  publicName: string | null;
+}
+
 interface EventRecord {
   id: number;
   personId: number;
@@ -32,6 +38,7 @@ interface EventRecord {
   eventYear: number | null;
   yahrzeitName: string | null;
   remarks: string | null;
+  isPublic: boolean;
 }
 
 interface Person {
@@ -91,6 +98,7 @@ interface EventSaveData {
   yahrzeitName: string;
   remarks: string;
   yahrzeitRelationOptionId?: number;
+  isPublic: boolean;
 }
 
 interface EventFormProps {
@@ -112,6 +120,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
   );
   const [yahrzeitName, setYahrzeitName] = useState(initial?.yahrzeitName ?? "");
   const [remarks, setRemarks] = useState(initial?.remarks ?? "");
+  const [isPublic, setIsPublic] = useState(initial?.isPublic ?? false);
   const [yahrzeitRelationOptionId, setYahrzeitRelationOptionId] = useState<number | "new" | "">(
     initial?.yahrzeitRelationOptionId ?? ""
   );
@@ -167,6 +176,7 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
         yahrzeitName,
         remarks,
         yahrzeitRelationOptionId: relationId,
+        isPublic,
       });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save the event.");
@@ -295,6 +305,12 @@ function EventForm({ eventTypes, yahrzeitRelationOptions, initial, onCreateYahrz
         onChange={(e) => setRemarks(e.target.value)}
         placeholder="Remarks (optional)"
       />
+      <label style={{ fontSize: "13px" }}>
+        <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> Public
+        <span style={{ display: "block", color: "#6b7280", fontSize: "12px" }}>
+          Visible in every enabled public layer matching this person&apos;s tags, including names and remarks.
+        </span>
+      </label>
       <button type="submit" className="btn btn-primary" disabled={saving}>
         {saving ? "…" : "Save"}
       </button>
@@ -313,12 +329,13 @@ interface PersonRowProps {
   onSelect: (selected: boolean) => void;
   allTags: Tag[];
   eventTypes: EventType[];
+  publicLayers: PublicLayerSetting[];
   yahrzeitRelationOptions: YahrzeitRelationOption[];
   onCreateYahrzeitRelationOption: (name: string) => Promise<YahrzeitRelationOption | null>;
   onUpdate: () => void;
 }
 
-function PersonRow({ person, initialExpanded = false, selected, onSelect, allTags, eventTypes, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
+function PersonRow({ person, initialExpanded = false, selected, onSelect, allTags, eventTypes, publicLayers, yahrzeitRelationOptions, onCreateYahrzeitRelationOption, onUpdate }: PersonRowProps) {
   const [expanded, setExpanded] = useState(initialExpanded);
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(person.displayName);
@@ -330,6 +347,9 @@ function PersonRow({ person, initialExpanded = false, selected, onSelect, allTag
   const [addingEvent, setAddingEvent] = useState(false);
   const [editingEventId, setEditingEventId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const visibleLayers = publicLayers
+    .filter((layer) => layer.publicName && person.personTags.some((entry) => entry.tag.id === layer.tagId))
+    .map((layer) => layer.publicName);
 
   const toggleTag = (tagId: number) => {
     setSelectedTagIds((prev) =>
@@ -470,6 +490,11 @@ function PersonRow({ person, initialExpanded = false, selected, onSelect, allTag
                   {tag.name}
                 </label>
               ))}
+              {person.events.some((event) => event.isPublic) && (
+                <span style={{ color: "#b45309", fontSize: "12px" }}>
+                  Adding a tag can make public events visible in another enabled layer.
+                </span>
+              )}
             </div>
           ) : (
             <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
@@ -558,6 +583,9 @@ function PersonRow({ person, initialExpanded = false, selected, onSelect, allTag
                     <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
                       <span className={`badge ${ev.eventType.isYahrzeit ? "badge-orange" : "badge-green"}`}>
                         {ev.eventType.name}
+                      </span>
+                      <span className="badge badge-blue">
+                        {ev.isPublic && visibleLayers.length ? `Public: ${visibleLayers.join(", ")}` : ev.isPublic ? "Public, no active layer" : "Private"}
                       </span>
                       {ev.eventType.isYahrzeit && ev.yahrzeitRelationOption && (
                         <span className="badge badge-blue">{ev.yahrzeitRelationOption.name}</span>
@@ -702,6 +730,7 @@ export default function PeoplePage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);
+  const [publicLayers, setPublicLayers] = useState<PublicLayerSetting[]>([]);
   const [yahrzeitRelationOptions, setYahrzeitRelationOptions] = useState<YahrzeitRelationOption[]>([]);
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState("");
@@ -729,20 +758,22 @@ export default function PeoplePage() {
       if (tagFilter) params.set("tag", tagFilter);
       if (missingFilter) params.set("missing", missingFilter);
 
-      const [peopleRes, tagsRes, typesRes, yahrzeitRelationsRes] = await Promise.all([
+      const [peopleRes, tagsRes, typesRes, yahrzeitRelationsRes, publicLayersRes] = await Promise.all([
         fetch(`/api/people?${params}`),
         fetch("/api/tags"),
         fetch("/api/event-types"),
         fetch("/api/yahrzeit-relations"),
+        fetch("/api/public-layer-settings"),
       ]);
-      if (![peopleRes, tagsRes, typesRes, yahrzeitRelationsRes].every((res) => res.ok)) {
+      if (![peopleRes, tagsRes, typesRes, yahrzeitRelationsRes, publicLayersRes].every((res) => res.ok)) {
         throw new Error("Could not load people. Please try again.");
       }
-      const [peopleData, tagsData, typesData, yahrzeitRelationsData] = await Promise.all([
+      const [peopleData, tagsData, typesData, yahrzeitRelationsData, publicLayersData] = await Promise.all([
         peopleRes.json(),
         tagsRes.json(),
         typesRes.json(),
         yahrzeitRelationsRes.json(),
+        publicLayersRes.json(),
       ]);
       if (requestId !== latestRequest.current) return;
       setPeople(peopleData);
@@ -750,6 +781,7 @@ export default function PeoplePage() {
       setAllTags(tagsData);
       setEventTypes(typesData);
       setYahrzeitRelationOptions(yahrzeitRelationsData);
+      setPublicLayers(publicLayersData.layers);
       setLoadError("");
     } catch {
       if (requestId === latestRequest.current) {
@@ -995,6 +1027,7 @@ export default function PeoplePage() {
                 onSelect={(selected) => setSelectedIds((previous) => selected ? [...previous, person.id] : previous.filter((id) => id !== person.id))}
                 allTags={allTags}
                 eventTypes={eventTypes}
+                publicLayers={publicLayers}
                 yahrzeitRelationOptions={yahrzeitRelationOptions}
                 onCreateYahrzeitRelationOption={createYahrzeitRelationOption}
                 onUpdate={fetchData}

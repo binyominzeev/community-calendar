@@ -19,6 +19,8 @@ interface CalendarItem {
   hasHebrewDate?: boolean;
   hasGregorianDate?: boolean;
   gregorianDate?: string;
+  isPublic?: boolean;
+  publicLayers?: string[];
 }
 
 function ymd(d: Date): string {
@@ -89,6 +91,11 @@ function EventBadge({ ev }: { ev: CalendarItem }) {
   // Build detailed tooltip
   let title = ev.summary;
   if (ev.remarks) title += ` — ${ev.remarks}`;
+  if (ev.isPublic !== undefined) {
+    title += ev.publicLayers?.length
+      ? `\nPublic: ${ev.publicLayers.join(", ")}`
+      : ev.isPublic ? "\nNot visible: no enabled public layer" : "\nPrivate";
+  }
   
   // Add date information to tooltip
   if (hasHebrewDate && ev.hebrewDay && ev.hebrewMonth) {
@@ -122,6 +129,11 @@ function EventBadge({ ev }: { ev: CalendarItem }) {
       className="calendar-badge"
       title={title}
     >
+      {ev.isPublic !== undefined && (
+        <span aria-label={ev.publicLayers?.length ? `Public: ${ev.publicLayers.join(", ")}` : ev.isPublic ? "Not visible: no enabled public layer" : "Private"}>
+          {ev.publicLayers?.length ? "🌐" : "🔒"}
+        </span>
+      )}
       <span className="calendar-badge-compact">
         {isYahrzeit ? "✡ " : "🎂 "}
         {hasHebrewDate && "🇮🇱 "}
@@ -589,6 +601,11 @@ export default function Calendar({ publicView = false }: { publicView?: boolean 
         </div>
       </div>
 
+      {!publicView && (
+        <p style={{ fontSize: "13px", color: "#6b7280", marginBottom: "12px" }}>
+          🌐 Visible publicly in at least one layer · 🔒 Not visible publicly. Hover over an event for details.
+        </p>
+      )}
       {publicView && publicLayers && (
         <fieldset style={{ marginBottom: "16px", border: "1px solid #e5e7eb", padding: "12px" }}>
           <legend>Calendar layers</legend>

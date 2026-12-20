@@ -22,11 +22,15 @@ export interface CalendarItem {
   hasHebrewDate?: boolean; // true if this is a Hebrew calendar date
   hasGregorianDate?: boolean; // true if the original event had a Gregorian date
   gregorianDate?: string; // YYYY-MM-DD format, the original Gregorian date if provided
+  publicLayers?: string[];
+  isPublic?: boolean;
 }
 
 export interface CalendarItemOptions {
   tag?: string;
   tagIds?: number[];
+  publicOnly?: boolean;
+  includeVisibility?: boolean;
   type?: string;
   kinds?: CalendarItemKind[];
 }
@@ -75,11 +79,18 @@ export async function buildCalendarItems(
   }
 
   if (kinds.has("event")) {
+    const publicLayers = options.includeVisibility
+      ? await prisma.publicLayer.findMany({
+          where: { publicName: { not: null }, tagId: { not: null } },
+          select: { tagId: true, publicName: true },
+        })
+      : [];
     const dbEvents = await prisma.event.findMany({
       where: {
         AND: [
           options.tag ? { person: { personTags: { some: { tag: { name: options.tag } } } } } : {},
           options.tagIds ? { person: { personTags: { some: { tagId: { in: options.tagIds } } } } } : {},
+          options.publicOnly ? { isPublic: true } : {},
           options.type ? { eventType: { name: options.type } } : {},
         ],
       },
@@ -90,6 +101,15 @@ export async function buildCalendarItems(
       },
     });
     const sourceById = new Map(dbEvents.map((e) => [e.id, e]));
+    const visibility = (source: typeof dbEvents[number] | undefined) => options.includeVisibility && source
+      ? {
+          isPublic: source.isPublic,
+          publicLayers: source.isPublic
+            ? publicLayers.filter((layer) => source.person.personTags.some((tag) => tag.tagId === layer.tagId))
+              .flatMap((layer) => layer.publicName ? [layer.publicName] : [])
+            : [],
+        }
+      : {};
     const firstHebrewYear = new HDate(start).getFullYear();
     const lastHebrewYear = new HDate(end).getFullYear();
     const firstGregorianYear = start.getFullYear();
@@ -130,6 +150,7 @@ export async function buildCalendarItems(
             hasHebrewDate: false,
             hasGregorianDate: true,
             gregorianDate: thisYearGregorianStr,
+            ...visibility(source),
           });
         }
       }
@@ -169,6 +190,7 @@ export async function buildCalendarItems(
           hasHebrewDate: true,
           hasGregorianDate: hasGregorianDate,
           gregorianDate: gregorianDateStr,
+          ...visibility(source),
         });
       }
     }

@@ -7,6 +7,7 @@ import { signOut, useSession } from "next-auth/react";
 const NAV_ITEMS = [
   { href: "/people", label: "People" },
   { href: "/calendar", label: "Calendar" },
+  { href: "/public", label: "Public calendar" },
   { href: "/import", label: "Import" },
   { href: "/settings", label: "Settings" },
 ];
@@ -72,7 +73,7 @@ export default function Navigation() {
       {session?.user && (
         <div className="site-nav-account" style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "13px" }}>
           <span className="site-nav-username" style={{ color: "#6b7280" }}>{session.user.name ?? session.user.email}</span>
-          <button className="btn btn-secondary" onClick={() => signOut({ callbackUrl: "/login" })}>
+          <button className="btn btn-secondary" onClick={() => signOut({ callbackUrl: "/public" })}>
             Sign out
           </button>
         </div>

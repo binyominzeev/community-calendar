@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     select: { tagId: true },
   });
   const tagIds = layers.flatMap((layer) => layer.tagId === null ? [] : [layer.tagId]);
-  const items = await buildCalendarItems(from, to, { tagIds });
+  const items = await buildCalendarItems(from, to, { tagIds, publicOnly: true });
   return NextResponse.json({
     items: items.map(({ key, date, summary, kind, personName, yahrzeitRelation, isYahrzeit, remarks, hebrewDay, hebrewMonth, hasHebrewDate, gregorianDate }) => ({
       key, date, summary, kind, personName, yahrzeitRelation, isYahrzeit, remarks, hasHebrewDate,

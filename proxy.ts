@@ -5,7 +5,7 @@ export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (
     (req.method === "GET" || req.method === "HEAD") &&
-    (path === "/public" || path === "/api/public/layers" || path === "/api/public/calendar")
+    (path === "/" || path === "/public" || path === "/api/public/layers" || path === "/api/public/calendar")
   ) return NextResponse.next();
 
   const token = await getToken({

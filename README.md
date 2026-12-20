@@ -188,9 +188,13 @@ Go to **Calendar**. The weekly view opens by default; use **Month** or **Week** 
 
 ### Public Calendar
 
-The read-only calendar at `/public` is accessible without signing in. Under **Settings → Public calendar layers**, save a public name and optional description for each of the BJ, Gedolim and NF tags to make that layer available. Initially no layers are enabled; clear and save a name to hide its layer again. Visitors can combine layers, and events belonging to multiple selected layers appear once. The internal tag names are not displayed publicly.
+The home page opens the read-only calendar at `/public`, without signing in. Under **Settings → Public calendar layers**, save a public name and optional description for each of the BJ, Gedolim and NF tags to make that layer available. Initially no layers are enabled; clear and save a name to hide its layer again. Visitors can combine layers, and events belonging to multiple selected layers appear once. The internal tag names are not displayed publicly.
 
-Publishing a layer makes its tagged people's calendar events available to anyone, including names, event types, relationships and remarks shown on the calendar. Other tags, people notes, and administrative APIs remain private. If a linked tag is deleted, the layer is hidden until its original tag is restored and the layer is saved again.
+All existing and newly created or imported events are private by default. In **People**, edit an event and check **Public** to publish it; uncheck it to make it private again. In **Settings → Public calendar layers**, the bulk buttons publish or make private all existing events for people with that layer's tag. Future events remain private.
+
+An event marked public appears in *every* enabled public layer matching its person's tags, not only the layer used for a bulk action. Adding another tag or enabling another layer can therefore expose an already-public event there as well. A public event with no matching enabled layer is not currently visible. The admin calendar and people list distinguish events visible to visitors from those that are not.
+
+Public events are available to anyone, including names, event types, relationships and remarks shown on the calendar. People notes and administrative APIs remain private. If a linked tag is deleted, the layer is hidden until its original tag is restored and the layer is saved again.
 
 ### Import from Excel
 

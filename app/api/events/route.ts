@@ -71,8 +71,12 @@ export async function POST(req: NextRequest) {
     yahrzeitName,
     remarks,
     yahrzeitRelationOptionId,
+    isPublic,
   } = body;
 
+  if (isPublic !== undefined && typeof isPublic !== "boolean") {
+    return NextResponse.json({ error: "isPublic must be a boolean" }, { status: 400 });
+  }
   const parsedPersonId = parseRequiredInt(personId);
   const parsedEventTypeId = parseRequiredInt(eventTypeId);
   if (!parsedPersonId || !parsedEventTypeId) {
@@ -148,6 +152,7 @@ export async function POST(req: NextRequest) {
       eventYear: parsedEventYear,
       yahrzeitName: eventType.isYahrzeit ? yahrzeitName?.trim() || null : null,
       remarks: remarks?.trim() || null,
+      isPublic: isPublic ?? false,
     },
     include: {
       eventType: true,
