@@ -12,6 +12,7 @@ export default function LoginPage() {
       >
         Sign in with Pocket ID
       </button>
+      <p style={{ marginTop: "16px" }}><a href="/public">Public calendar</a></p>
     </div>
   );
 }

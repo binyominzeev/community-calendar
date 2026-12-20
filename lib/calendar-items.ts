@@ -26,6 +26,7 @@ export interface CalendarItem {
 
 export interface CalendarItemOptions {
   tag?: string;
+  tagIds?: number[];
   type?: string;
   kinds?: CalendarItemKind[];
 }
@@ -78,6 +79,7 @@ export async function buildCalendarItems(
       where: {
         AND: [
           options.tag ? { person: { personTags: { some: { tag: { name: options.tag } } } } } : {},
+          options.tagIds ? { person: { personTags: { some: { tagId: { in: options.tagIds } } } } } : {},
           options.type ? { eventType: { name: options.type } } : {},
         ],
       },

@@ -19,6 +19,95 @@ interface YahrzeitRelationOption {
   name: string;
 }
 
+interface PublicLayerSetting {
+  id: number;
+  internalKey: string;
+  publicName: string | null;
+  description: string;
+  tag: { name: string } | null;
+}
+
+function PublicLayersSection() {
+  const [layers, setLayers] = useState<PublicLayerSetting[]>([]);
+  const [error, setError] = useState("");
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/public-layer-settings")
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load public layers.");
+        return res.json();
+      })
+      .then((data: { layers: PublicLayerSetting[] }) => {
+        if (!cancelled) setLayers(data.layers);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load public layers. Please reload the page.");
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const save = async (layer: PublicLayerSetting) => {
+    setError("");
+    setSavedId(null);
+    setSavingId(layer.id);
+    try {
+      const res = await fetch("/api/public-layer-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: layer.id,
+          publicName: layer.publicName ?? "",
+          description: layer.description,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Could not save public layer.");
+      }
+      const data: { layer: PublicLayerSetting } = await res.json();
+      setLayers((current) => current.map((item) => item.id === layer.id ? data.layer : item));
+      setSavedId(layer.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save public layer.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  return (
+    <section style={{ marginBottom: "40px" }}>
+      <h2 style={{ fontSize: "16px", fontWeight: 600, marginBottom: "12px" }}>Public calendar layers</h2>
+      <p style={{ color: "#6b7280", fontSize: "13px", marginBottom: "12px" }}>
+        A saved public name makes the layer available to everyone without signing in.
+        Its people&apos;s calendar events, including names and remarks, will be public.
+        Clear the name and save to hide a layer. <a href="/public">Open public calendar</a>
+      </p>
+      {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
+      {layers.map((layer) => (
+        <div key={layer.id} style={{ maxWidth: "500px", marginBottom: "16px", padding: "12px", border: "1px solid #e5e7eb" }}>
+          <h3 style={{ fontWeight: 600 }}>{layer.internalKey}{layer.tag && layer.tag.name !== layer.internalKey ? ` (${layer.tag.name})` : ""}</h3>
+          {!layer.tag && <p style={{ color: "#b45309", fontSize: "13px" }}>The linked tag is missing. Restore the original tag to enable this layer.</p>}
+          <label style={{ display: "block", marginTop: "8px" }}>
+            Public name
+            <input className="input" style={{ width: "100%" }} maxLength={200} disabled={savingId !== null} value={layer.publicName ?? ""}
+              onChange={(e) => { setSavedId(null); setLayers((current) => current.map((item) => item.id === layer.id ? { ...item, publicName: e.target.value } : item)); }} />
+          </label>
+          <label style={{ display: "block", marginTop: "8px" }}>
+            Public description
+            <textarea className="input" style={{ width: "100%" }} maxLength={2000} disabled={savingId !== null} value={layer.description}
+              onChange={(e) => { setSavedId(null); setLayers((current) => current.map((item) => item.id === layer.id ? { ...item, description: e.target.value } : item)); }} />
+          </label>
+          <button type="button" className="btn btn-primary" style={{ marginTop: "8px" }} disabled={savingId !== null} onClick={() => save(layer)}>Save</button>
+          {savedId === layer.id && <span role="status" style={{ marginLeft: "8px" }}>Saved.</span>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function TagsSection() {
   const [tags, setTags] = useState<Tag[]>([]);
   const [newName, setNewName] = useState("");
@@ -535,6 +624,7 @@ export default function SettingsPage() {
   return (
     <div>
       <h1 style={{ fontSize: "20px", fontWeight: 700, marginBottom: "24px" }}>Settings</h1>
+      <PublicLayersSection />
       <Suspense fallback={null}>
         <GoogleSection />
       </Suspense>

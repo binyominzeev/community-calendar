@@ -26,6 +26,16 @@ model Tag {
   id         Int         @id @default(autoincrement())
   name       String      @unique
   personTags PersonTag[]
+  publicLayers PublicLayer[]
+}
+
+model PublicLayer {
+  id          Int     @id @default(autoincrement())
+  internalKey String  @unique
+  tagId       Int?
+  tag         Tag?    @relation(fields: [tagId], references: [id], onDelete: SetNull)
+  publicName  String?
+  description String  @default("")
 }
 
 model PersonTag {

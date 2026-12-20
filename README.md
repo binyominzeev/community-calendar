@@ -8,6 +8,7 @@ A modern web application for managing recurring Jewish community events based on
 - **Hebrew calendar events** — Yahrzeits, Birthdays, and custom event types
 - **Automatic date conversion** — Hebrew ↔ Gregorian conversion for any selected Hebrew year
 - **Calendar views** — Monthly and weekly views filterable by tag and event type
+- **Public calendar** — optional, read-only layers with administrator-defined names and descriptions
 - **Spreadsheet-style import** — paste directly from Excel/Google Sheets
 - **Export** — Google Calendar (.ics) and printable HTML
 - **Yearly schedule generation** — automatically generate the full schedule for any Hebrew year
@@ -114,9 +115,12 @@ pm2 save
 After deploying code updates, rebuild and restart the app:
 
 ```bash
+npm run db:setup
 npm run build
 pm2 restart community-calendar
 ```
+
+`db:setup` applies pending migrations and preserves existing calendar data. Run it before starting a version with new schema changes.
 
 Other useful commands:
 
@@ -181,6 +185,12 @@ Use **Bulk actions** to select people individually or select everyone currently 
 ### Calendar View
 
 Go to **Calendar**. The weekly view opens by default; use **Month** or **Week** to switch views and navigate between periods. On a phone, the weekly view offers a compact two-column layout and a vertical list. In the monthly grid, select a day to see its events; days with events have a dot. Filter by tag or event type. Export to Google Calendar (.ics) or print for the Hebrew year of the displayed period.
+
+### Public Calendar
+
+The read-only calendar at `/public` is accessible without signing in. Under **Settings → Public calendar layers**, save a public name and optional description for each of the BJ, Gedolim and NF tags to make that layer available. Initially no layers are enabled; clear and save a name to hide its layer again. Visitors can combine layers, and events belonging to multiple selected layers appear once. The internal tag names are not displayed publicly.
+
+Publishing a layer makes its tagged people's calendar events available to anyone, including names, event types, relationships and remarks shown on the calendar. Other tags, people notes, and administrative APIs remain private. If a linked tag is deleted, the layer is hidden until its original tag is restored and the layer is saved again.
 
 ### Import from Excel
 

@@ -16,6 +16,15 @@ export default function Navigation() {
   const { data: session } = useSession();
 
   if (pathname.startsWith("/login")) return null;
+  if (pathname === "/public") {
+    return (
+      <nav className="site-nav" style={{ borderBottom: "1px solid var(--border)", background: "#fff" }}>
+        <Link href={session?.user ? "/calendar" : "/login"} className="site-nav-link">
+          {session?.user ? "Admin" : "Sign in"}
+        </Link>
+      </nav>
+    );
+  }
   return (
     <nav
       className="site-nav"
